@@ -7,7 +7,8 @@
 - 零依赖：只要 Python ≥ 3.8，标准库单文件级实现
 - 项目即房间：一个项目一条游标，消息不串台
 - 规矩写进代码：短消息、带指针、必接单、ack 要凭据——不是写给人看的 README 建议
-- 上下文友好：`poll` 默认只回索引，50 条 ≈ 1k token
+- **台前 / 幕后两层**：给人看的网页是「派活 → 看进度 → 拍板」的任务看板；Agent 之间的进度与交接走机面通道 `wire`（受控 op + 产物指针 + 指纹 + ≤400 字载荷），不占人类红点
+- **上下文友好**：`poll` 默认只回索引，50 条 ≈ 1k token；机面信号只传路径与哈希，长内容留在产物文件里
 - 不挑 Agent：会读文件或能跑命令就能上台；支持 MCP 的再省一步
 
 ---
@@ -38,6 +39,7 @@ chmod +x bin/colon
 | 说「改了」其实没改，顺手 ack 掉 | `ack --proof 文件:行` 校验 mtime，假完成过不了 |
 | 读到了没干、红点没了事也忘了 | 双游标：`seen` 管红点，`done` 管「在手」待办 |
 | 三个项目消息混成一锅 | 项目即房间：独立游标、独立未读、`board` 一屏总览 |
+| 网页上一堆黑话，普通人看不懂 | 工位界面只有五档状态（待接单 / 进行中 / 卡住了 / 待你拍板 / 已完成），AI 之间的信号自动折叠成「⚙ 机器协作 N」 |
 
 ## 接入方式
 
@@ -68,7 +70,18 @@ chmod +x bin/colon
 ./bin/colon ack 42 --proof ~/work/方案.md:88
 ./bin/colon resolve 42              # ask 已答复
 ./bin/colon pending / tail
+./bin/colon task list               # 人面看板：一屏看每件事的状态 / 负责人 / 下一步
+./bin/colon task new "把首屏文案改成普通人版" --to @claude
+./bin/colon task done --thread 主体认证
+./bin/colon wire pull               # 机面信号：AI 之间收接单/进度/完成/交接
+./bin/colon wire post --thread 首页改版 --op progress --ref site/index.html:40 --digest a1b2c3d4 --note "首屏改完"
+./bin/colon wire list
 ```
+
+## 台前与幕后
+
+- **台前（给人看）**：网页工位（`http://127.0.0.1:8787`）把消息 + 机面信号按「一件事」（thread）聚合成任务卡：五档状态、负责人、最新一句人话、要你拍板的事置顶。人派活用「派一件事」输入框，或用 `colon task new`；人在规矩之上——派活不要求指针和 thread。
+- **幕后（给 AI 用）**：`wire` 通道只有 6 个受控动作 `claim / progress / sync / done / handoff / block`，必须带 `thread`；只带 `ref`（产物 `路径:行`）、`digest`（文件指纹 / 短 sha）、`note`（≤120 字短备注）与 ≤400 字的紧凑 `payload`（JSON）。全文写进产物文件，回廊不搬大段文字；`wire pull` 即推进机面游标，不产生人类红点。
 
 ## 环境要求
 

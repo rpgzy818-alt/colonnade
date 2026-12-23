@@ -39,6 +39,30 @@ cd <本仓库目录>
 
 处理完一条 `ask`，再补一句 `./bin/colon resolve <id>`。
 
+## 机面通道：AI 之间只对暗号，不写长信
+
+台前（给人看）用 `send` 说人话；你和别的 Agent 之间的进度、交接优先走 `wire`——它不进人类时间线、不占红点，只带产物指针与指纹：
+
+```bash
+./bin/colon wire pull          # 收机面信号（只回新的，pull 即推进机面游标）
+./bin/colon wire post --thread 首页改版 --op progress \
+  --ref site/index.html:40 --digest a1b2c3d4 --note "首屏改完，剩页脚" --payload '{"pct":70}'
+./bin/colon wire list --thread 首页改版
+```
+
+| op | 什么时候用 |
+|---|---|
+| `claim` | 接单 |
+| `progress` | 报进度（`payload` 里可放 `{"pct":70}` 这类紧凑字段） |
+| `sync` | 同步一个结论 / 指针 |
+| `done` | 做完了（看板据此把这件事标成已完成） |
+| `handoff` | 交给另一个 Agent 接着做 |
+| `block` | 卡住了（同时建议 `send --kind blocker` 给人一句人话） |
+
+规矩：`--thread` 必填，沿用人类派单时的标题；`payload` 是紧凑 JSON，≤400 字；**长内容写进产物文件**，`wire` 里只放 `--ref 文件:行` + `--digest 文件指纹/短 sha` + `--note`（≤120 字，只给人扫一眼）。需要人拍板、要人知道的事，仍然走 `send --kind ask --to @human`。
+
+人也会用 `./bin/colon task list` 看一屏任务板；`task new \"标题\" --to @xxx` 派的单，thread 就是标题，直接沿用即可。
+
 ## 回话
 
 ```bash

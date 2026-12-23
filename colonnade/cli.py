@@ -21,7 +21,7 @@ from pathlib import Path
 from . import __version__, core
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-HUB = os.environ.get("COLON_URL", "http://127.0.0.1:%s" % os.environ.get("COLON_PORT", "8787")).rstrip("/")
+HUB = os.environ.get("COLON_URL", "http://127.0.0.1:%s" % (os.environ.get("COLON_PORT") or core.saved_port() or "8787")).rstrip("/")
 HOME = core.HOME
 IDENTITY_FILE = HOME / "identity"
 CURRENT_FILE = HOME / "current"
@@ -102,9 +102,11 @@ def _short(text, n):
 # ------------------------------------------------------------ 服务管理
 
 def _health():
+    """只认自家服务：端口上若是别的服务（例如老的桥），不能当成回廊已在运行。"""
     try:
         with urllib.request.urlopen(HUB + "/api/health", timeout=2) as r:
-            return json.loads(r.read().decode("utf-8"))
+            d = json.loads(r.read().decode("utf-8"))
+        return d if isinstance(d, dict) and d.get("name") == "colonnade" else None
     except Exception:
         return None
 
@@ -119,6 +121,10 @@ def cmd_up(args):
     env["PYTHONPATH"] = str(REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     if getattr(args, "port", None):
         env["COLON_PORT"] = str(args.port)
+        try:
+            (core.HOME / "port").write_text(str(args.port), encoding="utf-8")
+        except OSError:
+            pass
     if getattr(args, "no_notify", False):
         env["COLON_NOTIFY"] = "0"
     log = open(LOG_DIR / "hub.log", "ab")
@@ -445,6 +451,119 @@ def cmd_board(args):
         print()
 
 
+# ------------------------------------------------------------ 人面任务 / 机面 wire
+
+STATUS_ICON = {"waiting": "◆", "blocked": "■", "doing": "●", "todo": "○", "done": "✓"}
+
+
+def cmd_task(args):
+    project = _project(args)
+    if args.action == "list":
+        d = _http("GET", "/api/tasks?project=" + urllib.parse.quote(project))
+        _die_if_error(d)
+        st = d["stats"]
+        print("▌%s · %d 件事  ●进行中 %d  ◆待你拍板 %d  ■卡住 %d  ○待接单 %d  ✓已完成 %d" %
+              (project, d["total"], st["doing"], st["waiting"], st["blocked"], st["todo"], st["done"]))
+        for t in d["tasks"]:
+            print("%s [%s] %s  → %s" % (STATUS_ICON.get(t["status"], "·"), t["status_label"],
+                                         t["title"], t["owner"] or "—"))
+            print("     %s" % t["next"])
+            if t.get("latest_text"):
+                print("     最近：%s（%s）" % (_short(t["latest_text"], 64), (t["latest_ts"] or "")[5:16]))
+        if not d["tasks"]:
+            print("还没有事。用 colon task new \"标题\" --to @claude 派一件。")
+        return
+    if args.action == "new":
+        who = _identity(args, required=False)
+        actor = who or core.RESERVED_HUMAN
+        if not args.arg:
+            print("用法：colon task new \"要办的事\" --to @claude [--detail 说明] [--ref 文件:行]", file=sys.stderr)
+            raise SystemExit(2)
+        payload = {"title": args.arg, "to": args.to, "detail": args.detail or "",
+                   "project": project, "ref": args.ref}
+        r = _http("POST", "/api/task/new", payload)
+        _die_if_error(r)
+        print("已派单 #%d → %s ｜ thread：%s" % (r["id"], " ".join(r["to"]), r.get("thread")))
+        return
+    if args.action == "done":
+        thread = args.thread or args.arg
+        if not thread:
+            print("用法：colon task done --thread <thread>", file=sys.stderr)
+            raise SystemExit(2)
+        r = _http("POST", "/api/task/done", {"thread": thread, "project": project})
+        _die_if_error(r)
+        print("已收尾：%s（关闭 %d 条未答复）" % (r["thread"], r.get("resolved", 0)))
+        return
+    if args.action == "nudge":
+        thread = args.thread or args.arg
+        d = _http("GET", "/api/tasks?project=" + urllib.parse.quote(project))
+        _die_if_error(d)
+        t = next((x for x in d["tasks"] if x["thread"] == thread), None)
+        if not t:
+            print("✗ 找不到这件事：%s" % (thread or "（空）"), file=sys.stderr)
+            raise SystemExit(2)
+        to = t.get("owner") or "@all"
+        r = _http("POST", "/api/task/nudge", {"thread": thread, "to": to, "project": project})
+        _die_if_error(r)
+        print("已催 %s 同步进度（thread：%s）" % (to, thread))
+
+
+def cmd_wire(args):
+    project = _project(args)
+    if args.action == "pull":
+        who = _identity(args)
+        q = urllib.parse.urlencode({"agent": who, "project": project, "limit": args.limit,
+                                    **({"thread": args.thread} if args.thread else {})})
+        d = _http("GET", "/api/wire/pull?" + q)
+        _die_if_error(d)
+        if not d["items"]:
+            print("没有新的机面信号（cursor=%d，剩 %d）" % (d["cursor"], d["left"]))
+            return
+        print("机面信号 %d 条（%d→%d，剩 %d）" % (d["count"], d["cursor"], d["next_seq"], d["left"]))
+        for w in d["items"]:
+            line = "#%d %s %s→%s [%s] {%s}" % (w["id"], w["ts"][5:16], w["sender"], " ".join(w["to"]),
+                                               w["op"], w["thread"])
+            if w.get("ref"):
+                line += " ref=" + w["ref"]
+            if w.get("digest"):
+                line += " sha=" + w["digest"]
+            if w.get("note"):
+                line += " · " + w["note"]
+            print(line)
+            if w.get("payload") is not None:
+                print("   payload: " + json.dumps(w["payload"], ensure_ascii=False, separators=(",", ":")))
+        return
+    if args.action == "post":
+        who = _identity(args)
+        payload = {"sender": who, "to": args.to, "thread": args.thread, "op": args.op,
+                   "ref": args.ref, "digest": args.digest, "note": args.note or "",
+                   "project": project}
+        if args.payload:
+            try:
+                payload["payload"] = json.loads(args.payload)
+            except Exception:
+                payload["payload"] = args.payload
+        r = _http("POST", "/api/wire", payload)
+        _die_if_error(r)
+        print("已发机面信号 wire#%d [%s] {%s}" % (r["id"], r["op"], r["thread"]))
+        return
+    if args.action == "list":
+        q = urllib.parse.urlencode({"project": project, "limit": args.limit,
+                                    **({"thread": args.thread} if args.thread else {})})
+        d = _http("GET", "/api/wire?" + q)
+        _die_if_error(d)
+        if not d["items"]:
+            print("本房间还没有机面信号")
+            return
+        for w in d["items"]:
+            print("#%d %s %s→%s [%s] {%s}%s%s" % (
+                w["id"], w["ts"][5:16], w["sender"], " ".join(w["to"]), w["op"], w["thread"],
+                (" ref=" + w["ref"]) if w.get("ref") else "",
+                (" · " + w["note"]) if w.get("note") else ""))
+            if w.get("payload") is not None:
+                print("   payload: " + json.dumps(w["payload"], ensure_ascii=False, separators=(",", ":")))
+
+
 # ------------------------------------------------------------ 入口
 
 def build_parser():
@@ -519,6 +638,25 @@ def build_parser():
 
     sp = add("resolve", cmd_resolve, "把某条 ask 标为已答复")
     sp.add_argument("id", type=int)
+
+    sp = add("task", cmd_task, "人面看板：task list / new / done / nudge")
+    sp.add_argument("action", choices=["list", "new", "done", "nudge"])
+    sp.add_argument("arg", nargs="?", help="new: 标题；done/nudge: thread")
+    sp.add_argument("--to", help="派给谁，如 @claude")
+    sp.add_argument("--detail", help="补充说明（可选）")
+    sp.add_argument("--ref", help="参考指针，如 方案.md:12")
+    sp.add_argument("--thread", help="done / nudge 用：thread 名")
+
+    sp = add("wire", cmd_wire, "机面信号：wire pull / post / list")
+    sp.add_argument("action", choices=["pull", "post", "list"])
+    sp.add_argument("--thread", help="哪件事")
+    sp.add_argument("--to", default="@all", help="post 时发给谁，默认 @all")
+    sp.add_argument("--op", choices=list(core.WIRE_OPS), help="post 的操作词")
+    sp.add_argument("--ref", help="产物指针，如 src/app.py:120")
+    sp.add_argument("--digest", help="产物摘要哈希，如 git 短 sha / sha1 前 8 位")
+    sp.add_argument("--note", help="≤120 字短备注（只给人扫一眼用）")
+    sp.add_argument("--payload", help="结构化紧凑载荷（JSON 字符串）")
+    sp.add_argument("--limit", type=int, default=50)
 
     sp = add("tail", cmd_tail, "看本房间最近消息")
     sp.add_argument("--limit", type=int, default=15)

@@ -23,7 +23,7 @@ BASE = Path(__file__).resolve().parent
 UPLOAD_DIR = core.HOME / "uploads"
 MAX_UPLOAD = 20 * 1024 * 1024
 
-PORT = int(os.environ.get("COLON_PORT", "8787"))
+PORT = int(os.environ.get("COLON_PORT") or core.saved_port() or "8787")
 NOTIFY_INTERVAL = int(os.environ.get("COLON_TICK", "30"))
 NOTIFY_ON = os.environ.get("COLON_NOTIFY", "1") == "1"
 
@@ -171,6 +171,15 @@ class Handler(BaseHTTPRequestHandler):
                                    "ts": core.now_str(), "db": str(core.DB_PATH)})
             if u.path == "/api/board":
                 return self._json(core.board())
+            if u.path == "/api/tasks":
+                return self._json(core.tasks(q.get("project") or "default"))
+            if u.path == "/api/wire":
+                return self._json({"items": core.wire_list(q.get("project") or "default",
+                                                           thread=q.get("thread"),
+                                                           limit=int(q.get("limit", 50)))})
+            if u.path == "/api/wire/pull":
+                return self._json(core.wire_pull(q.get("agent") or "", q.get("project") or "default",
+                                                 thread=q.get("thread"), limit=int(q.get("limit", 50))))
             if u.path == "/api/projects":
                 return self._json({"items": core.list_projects()})
             if u.path == "/api/agents":
@@ -225,6 +234,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.add_project(b.get("key") or "", b.get("name"), b.get("root")))
             if u.path == "/api/join":
                 return self._json(core.join(b.get("name") or "", b.get("kind") or "agent", b.get("label")))
+            if u.path == "/api/task/new":
+                return self._json(core.dispatch_human(
+                    b.get("title") or "", b.get("to") or "", detail=b.get("detail") or "",
+                    project=b.get("project") or "default", ref=b.get("ref")))
+            if u.path == "/api/task/done":
+                return self._json(core.resolve_thread(b.get("thread") or "", b.get("project") or "default"))
+            if u.path == "/api/task/nudge":
+                r = core.send(core.RESERVED_HUMAN, b.get("to") or "@all",
+                              b.get("text") or "请同步一下这件事的进度（一句话 + 指针即可）。",
+                              kind="say", thread=b.get("thread"), project=b.get("project") or "default",
+                              summary="催进度")
+                return self._json(r)
+            if u.path == "/api/wire":
+                return self._json(core.wire_post(
+                    b.get("sender") or "", b.get("to") or ["@all"], b.get("thread") or "",
+                    b.get("op") or "", ref=b.get("ref"), digest=b.get("digest"),
+                    note=b.get("note") or "", payload=b.get("payload"),
+                    project=b.get("project") or "default"))
             return self._json({"error": "not found", "path": u.path}, 404)
         except Exception as e:
             return self._err(e)

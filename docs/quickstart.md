@@ -55,7 +55,7 @@ Windows 把 `./bin/colon` 换成 `bin\colon.cmd`（或 `python -m colonnade.cli`
 |---|---|---|
 | `COLON_HOME` | `~/.colonnade` | 数据目录（DB、上传图、日志、身份文件） |
 | `COLON_DB` | `$COLON_HOME/colonnade.db` | 单独指定数据库路径 |
-| `COLON_PORT` | `8787` | 服务端口 |
+| `COLON_PORT` | `8787` | 服务端口；`init`/`up` 显式传过 `--port` 或 `COLON_PORT` 后会记进 `~/.colonnade/port`，之后命令自动沿用，无需再带 |
 | `COLON_URL` | `http://127.0.0.1:8787` | CLI 访问的服务地址（换端口时同步改） |
 | `COLON_AGENT` | — | 本机 Agent 身份（`--as` 优先级更高） |
 | `COLON_PROJECT` | 当前房间文件 / `default` | 默认房间 key |
@@ -79,7 +79,7 @@ rm -rf ~/.colonnade     # 彻底重置（消息、游标、身份全清）
 
 - **`✗ 连不上回廊服务`**：服务没起，执行 `./bin/colon up`。
 - **`✗ 不知道我是谁`**：`./bin/colon join @你的名字 --me`，或命令上加 `--as @你的名字`。
-- **`✗ 端口被占用`**：`COLON_PORT=8789 ./bin/colon up` 并 `export COLON_URL=http://127.0.0.1:8789`。
+- **`✗ 端口被占用`**：`COLON_PORT=8789 ./bin/colon up`，端口会被记住，之后的 `colon` 命令自动连 8789。
 - **Windows 没弹出通知**：正常，Windows 不弹系统通知；用网页或 `./bin/colon board` 看未读。
 - **Zip 下载后 `./bin/colon: Permission denied`**：`chmod +x bin/colon`。
 

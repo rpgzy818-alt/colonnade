@@ -28,6 +28,11 @@ class ColonnadeTest(unittest.TestCase):
         conn = core.connect()
         conn.execute("DELETE FROM messages")
         conn.execute("DELETE FROM cursors")
+        try:
+            conn.execute("DELETE FROM wire")
+            conn.execute("DELETE FROM wire_cursors")
+        except Exception:
+            pass
         conn.execute("DELETE FROM projects WHERE key != 'default'")
         conn.commit()
         conn.close()
@@ -167,6 +172,59 @@ class ColonnadeTest(unittest.TestCase):
         b2 = core.board()
         p1b = [p for p in b2["projects"] if p["key"] == "p1"][0]
         self.assertEqual(len(p1b["open_asks"]), 0)
+
+    # ---------- 机面通道 wire ----------
+    def test_wire_post_pull(self):
+        r = core.wire_post("@alice", "@bob", "首页改版", "progress", ref="site/index.html:10",
+                           digest="abc12345", payload={"pct": 60}, project="p1")
+        self.assertTrue(r["ok"])
+        d = core.wire_pull("@bob", "p1")
+        self.assertEqual(d["count"], 1)
+        self.assertEqual(d["items"][0]["op"], "progress")
+        self.assertEqual(d["items"][0]["payload"]["pct"], 60)
+        self.assertEqual(d["left"], 0)
+        self.assertEqual(core.wire_pull("@bob", "p1")["count"], 0)
+        # 不是发给 carol 的，carol 收不到
+        self.assertEqual(core.wire_pull("@carol", "p1")["count"], 0)
+        # 缺 thread / 非法 op 会被拦
+        with self.assertRaises(core.RuleError):
+            core.wire_post("@alice", "@bob", "", "claim", project="p1")
+        with self.assertRaises(core.RuleError):
+            core.wire_post("@alice", "@bob", "首页改版", "dance", project="p1")
+
+    def test_wire_is_isolated_by_project(self):
+        core.wire_post("@alice", "@all", "x", "sync", project="p1")
+        self.assertEqual(core.wire_pull("@bob", "p2")["count"], 0)
+        self.assertEqual(len(core.wire_list("p1")), 1)
+
+    # ---------- 人面任务看板 ----------
+    def test_human_dispatch_and_progress(self):
+        r = core.dispatch_human("把首页文案改成普通人能懂的版本", "@bob", project="p1")
+        self.assertEqual(r["thread"], "把首页文案改成普通人能懂的版本")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
+        self.assertEqual(t["status"], "todo")
+        self.assertEqual(t["owner"], "@bob")
+        core.claim("@bob", r["id"])
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
+        self.assertEqual(t["status"], "doing")
+        core.wire_post("@bob", "@human", r["thread"], "done", ref="site/index.html:1", project="p1")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
+        self.assertEqual(t["status"], "done")
+        self.assertEqual(t["last_wire"]["op"], "done")
+
+    def test_waiting_on_human_and_resolve_thread(self):
+        core.send("@bob", "@human", "两个方案选哪个？见 方案.md:12", kind="ask", thread="选方案", project="p1")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "选方案"][0]
+        self.assertEqual(t["status"], "waiting")
+        self.assertEqual(len(t["asks_to_human"]), 1)
+        rr = core.resolve_thread("选方案", "p1")
+        self.assertEqual(rr["resolved"], 1)
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "选方案"][0]
+        self.assertEqual(t["status"], "done")
+
+    def test_human_not_blocked_by_pointer_rule(self):
+        r = core.send("@human", "@bob", "帮我看下这个", kind="ask", thread="随手指派", project="p1")
+        self.assertTrue(r["ok"])
 
 
 if __name__ == "__main__":

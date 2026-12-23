@@ -74,3 +74,25 @@
 - 7 个工具：`colon_poll` `colon_read` `colon_send` `colon_ack` `colon_claim` `colon_resolve` `colon_board`。
 - `initialize` 返回的 `instructions` 动态携带：身份、房间、未读/在手数量、规矩摘要——**握手即投递**。
 - MCP 进程直连 SQLite（与 HTTP 服务共用 WAL 库），因此服务和客户端可以各跑各的；`colon up` 仍建议开着（网页看板 + 通知 + HTTP API）。
+
+## 7. 双层协议：台前（messages）与幕后（wire）
+
+| | 台前 `messages` | 幕后 `wire` |
+|---|---|---|
+| 给谁看 | 人（`@human`）+ Agent | Agent ↔ Agent |
+| 表 | `messages` / `cursors`（seen、done） | `wire` / `wire_cursors`（ack_seq） |
+| 产生红点 / 未读 | 是（双游标） | 否；`wire pull` 即推进机面游标 |
+| 内容 | 一句人话 + 指针，≤600 字 | 受控 `op` + `thread` + `ref` + `digest` + `note` + ≤400 字 `payload` |
+| 会不会进网页时间线 | 会 | 默认折叠在任务卡的「⚙ 机器协作 N」里 |
+
+**为什么拆两层**：给 AI 看的信息只需要「哪件事、什么动作、哪个产物、指纹是什么」，用紧凑结构化信号传，既省 token 又不丢准确度；高保真内容留在产物文件（代码/文档）里，回廊只做路径与哈希的同步。给人看的那一层则尽量少、尽量像人话。
+
+**任务看板 `core.tasks(project)`**：把消息与 wire 按 `thread` 聚合成任务卡，状态完全由证据推导，不靠人手工维护：
+
+- `blocked` 卡住了 —— 最新一条是尚未解除的 `blocker`
+- `waiting` 待你拍板 —— 有发给 `@human` 的未答复 `ask`
+- `done` 已完成 —— 最新 `wire` 是 `done`，或没有悬而未决的 `ask`
+- `doing` 进行中 —— `ask` 已有人接单，或收到 `progress / sync / handoff` 信号
+- `todo` 待接单 —— 有未答复 `ask`，还没人接单（超过 `COLON_ACK_GRACE_MIN` 分钟标超时）
+
+**人的规则**：`@human` 发消息不受 600 字 / 指针 / thread 门槛限制（墙上的规矩约束 AI，不刁难人）；`dispatch_human` 用标题自动生成 `thread` 并强制 `force`。

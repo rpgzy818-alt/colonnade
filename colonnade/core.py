@@ -20,6 +20,8 @@ HOME = Path(os.environ.get("COLON_HOME", Path.home() / ".colonnade"))
 DB_PATH = Path(os.environ.get("COLON_DB", str(HOME / "colonnade.db")))
 
 KINDS = ("say", "ask", "handoff", "blocker")
+WIRE_OPS = ("claim", "progress", "done", "sync", "handoff", "block")
+WIRE_MAX_PAYLOAD = 400
 STRICT_KINDS = ("ask", "handoff", "blocker")
 AGENT_RE = re.compile(r"^@[A-Za-z0-9][A-Za-z0-9_\-\u4e00-\u9fa5]{0,23}$")
 # 指针：file.md:120 / §5.6 / #88 / https://...
@@ -30,6 +32,16 @@ POINTER_RE = re.compile(
 RESERVED_HUMAN = "@human"
 
 HOME.mkdir(parents=True, exist_ok=True)
+PORT_FILE = HOME / "port"
+
+
+def saved_port():
+    """init/up 显式指定过的端口会记在 ~/.colonnade/port，之后不用再带 COLON_PORT。"""
+    try:
+        v = PORT_FILE.read_text(encoding="utf-8").strip()
+        return int(v) if v.isdigit() else None
+    except OSError:
+        return None
 
 
 class RuleError(ValueError):
@@ -113,6 +125,30 @@ CREATE TABLE IF NOT EXISTS cursors (
 );
 CREATE INDEX IF NOT EXISTS idx_msg_proj ON messages(project_id, id);
 CREATE INDEX IF NOT EXISTS idx_msg_ts ON messages(ts);
+
+-- 机面通道（wire）：Agent 之间的紧凑信号，不进人类时间线、不占人类红点。
+-- 只同步「给谁 / 哪件事 / 什么操作 / 产物指针 + 摘要哈希」，高保真内容留在产物文件里。
+CREATE TABLE IF NOT EXISTS wire (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts         TEXT NOT NULL,
+  project_id INTEGER NOT NULL,
+  sender     TEXT NOT NULL,
+  to_json    TEXT NOT NULL,
+  thread     TEXT NOT NULL,
+  op         TEXT NOT NULL,
+  ref        TEXT,
+  digest     TEXT,
+  note       TEXT,
+  payload    TEXT
+);
+CREATE TABLE IF NOT EXISTS wire_cursors (
+  agent      TEXT NOT NULL,
+  project_id INTEGER NOT NULL,
+  ack_seq    INTEGER NOT NULL DEFAULT 0,
+  updated    TEXT,
+  PRIMARY KEY (agent, project_id)
+);
+CREATE INDEX IF NOT EXISTS idx_wire_proj ON wire(project_id, id);
 """
 
 
@@ -293,6 +329,9 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
     if kind not in KINDS:
         kind = "say"
     thread = (thread or "").strip() or None
+    # 墙上的规矩约束 AI，不刁难人：@human 派活/回话不要求指针与 thread
+    if sender == RESERVED_HUMAN and not force:
+        force = True
     validate_message(kind, thread, body, refs, force)
     conn = connect()
     try:
@@ -586,6 +625,314 @@ def messages(limit=50, since=0, before=0, project="default"):
         conn.close()
 
 
+
+# ---------------------------------------------------------------- 机面通道 wire
+
+def _wire_row(r, full=True):
+    d = dict(r)
+    try:
+        d["to"] = json.loads(d.pop("to_json", "[]"))
+    except Exception:
+        d["to"] = []
+    try:
+        d["payload"] = json.loads(d["payload"]) if d.get("payload") else None
+    except Exception:
+        pass
+    if not full:
+        d.pop("payload", None)
+    return d
+
+
+def wire_post(sender, to, thread, op, ref=None, digest=None, note="", payload=None,
+              project="default"):
+    """Agent 之间的紧凑信号。thread 必填；op 受控词表；高保真内容落产物文件，这里只带指针+哈希+短备注。"""
+    thread = (thread or "").strip()
+    if not thread:
+        raise RuleError("no_thread", "wire 必须带 thread（指明是哪件事）", "同一件事沿用同一个 thread")
+    op = (op or "").strip().lower()
+    if op not in WIRE_OPS:
+        raise RuleError("bad_op", "wire op 不在词表里：%s" % op, "可用：" + " / ".join(WIRE_OPS))
+    payload_text = None
+    if payload is not None:
+        if isinstance(payload, str):
+            payload_text = payload.strip() or None
+        else:
+            payload_text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        if payload_text and len(payload_text) > WIRE_MAX_PAYLOAD:
+            payload_text = payload_text[: WIRE_MAX_PAYLOAD - 1] + "…"
+    note = (note or "").strip()[:120] or None
+    ref = (ref or "").strip()[:240] or None
+    digest = (digest or "").strip()[:32] or None
+    conn = connect()
+    try:
+        check_agent(conn, sender, "sender")
+        to = _check_to(conn, to)
+        pid = _pid(conn, project)
+        cur = conn.execute(
+            "INSERT INTO wire(ts, project_id, sender, to_json, thread, op, ref, digest, note, payload) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (now_str(), pid, sender, json.dumps(to, ensure_ascii=False), thread, op, ref, digest, note, payload_text),
+        )
+        wid = cur.lastrowid
+        conn.execute("UPDATE agents SET last_seen=? WHERE name=?", (now_str(), sender))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "id": wid, "ts": now_str(), "wire": True, "op": op, "thread": thread, "to": to}
+
+
+def wire_pull(agent, project="default", thread=None, limit=50):
+    """收机面信号（id > ack_seq，发给我的或 @all 的、别人发的）。pull 即推进机面游标。"""
+    conn = connect()
+    try:
+        check_agent(conn, agent)
+        pid = _pid(conn, project)
+        row = conn.execute("SELECT * FROM wire_cursors WHERE agent=? AND project_id=?", (agent, pid)).fetchone()
+        last = row["ack_seq"] if row else 0
+        sql, pat = _addressed_sql(agent)
+        if thread:
+            rows = conn.execute(
+                "SELECT * FROM wire WHERE project_id=? AND id>? AND sender!=? AND thread=? AND " + sql +
+                " ORDER BY id ASC LIMIT ?", (pid, last, agent, thread, pat, int(limit))).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM wire WHERE project_id=? AND id>? AND sender!=? AND " + sql +
+                " ORDER BY id ASC LIMIT ?", (pid, last, agent, pat, int(limit))).fetchall()
+        next_seq = max([r["id"] for r in rows], default=last)
+        if rows:
+            conn.execute(
+                "INSERT INTO wire_cursors(agent, project_id, ack_seq, updated) VALUES(?,?,?,?) "
+                "ON CONFLICT(agent, project_id) DO UPDATE SET ack_seq=excluded.ack_seq, updated=excluded.updated",
+                (agent, pid, next_seq, now_str()))
+            conn.commit()
+        left = conn.execute("SELECT COUNT(*) n FROM wire WHERE project_id=? AND id>? AND sender!=? AND " + sql,
+                            (pid, next_seq, agent, pat)).fetchone()["n"]
+    finally:
+        conn.close()
+    return {"agent": agent, "project": project, "cursor": last, "next_seq": next_seq,
+            "count": len(rows), "left": left, "items": [_wire_row(r) for r in rows]}
+
+
+def wire_list(project="default", thread=None, limit=50):
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        if thread:
+            rows = conn.execute("SELECT * FROM wire WHERE project_id=? AND thread=? ORDER BY id DESC LIMIT ?",
+                                (pid, thread, int(limit))).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM wire WHERE project_id=? ORDER BY id DESC LIMIT ?",
+                                (pid, int(limit))).fetchall()
+        return [_wire_row(r) for r in rows]
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------- 人面视图：任务看板
+
+STATUS_LABEL = {"todo": "待接单", "doing": "进行中", "waiting": "待你拍板",
+                "blocked": "卡住了", "done": "已完成"}
+
+
+def _parse_ts(t):
+    try:
+        return datetime.strptime(t, "%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return None
+
+
+def tasks(project="default"):
+    """把消息和机面信号按「一件事」（thread）聚合成人能看懂的卡片。
+
+    状态机（从证据推，不靠人手工维护）：
+      blocked  —— 最新是一条未解除的 blocker（之后没人在这件事上说话）
+      waiting  —— 有发给 @human 的未答复 ask（等你拍板）
+      done     —— 有未答复 ask 但最新 wire 是 done；或这件事只有协作、没有悬而未决的 ask
+      doing    —— ask 已有人接单 / 收到 progress·sync·handoff 信号
+      todo     —— 有未答复 ask，还没人接单
+    """
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        msgs = [_row_to_dict(r, full=True) for r in conn.execute(
+            "SELECT * FROM messages WHERE project_id=? ORDER BY id ASC", (pid,)).fetchall()]
+        wires = [_wire_row(r) for r in conn.execute(
+            "SELECT * FROM wire WHERE project_id=? ORDER BY id ASC", (pid,)).fetchall()]
+    finally:
+        conn.close()
+
+    groups = {}
+    order = []
+    for m in msgs:
+        t = m.get("thread")
+        if not t:
+            if m["kind"] not in ("ask", "handoff", "blocker"):
+                continue
+            t = (m.get("summary") or ("消息 #%d" % m["id"]))[:28]
+        if t not in groups:
+            groups[t] = {"thread": t, "msgs": [], "wires": []}
+            order.append(t)
+        groups[t]["msgs"].append(m)
+    for w in wires:
+        if w["thread"] not in groups:
+            groups[w["thread"]] = {"thread": w["thread"], "msgs": [], "wires": []}
+            order.append(w["thread"])
+        groups[w["thread"]]["wires"].append(w)
+
+    now = datetime.now()
+    out = []
+    stats = {"doing": 0, "waiting": 0, "blocked": 0, "done": 0, "todo": 0}
+    for t in order:
+        g = groups[t]
+        ms, ws = g["msgs"], g["wires"]
+        last_m = ms[-1] if ms else None
+        last_w = ws[-1] if ws else None
+        open_asks = [m for m in ms if m.get("needs_reply") and m.get("state") == "open"]
+        last_blk = None
+        for m in ms:
+            if m["kind"] == "blocker":
+                last_blk = m
+        if last_blk and last_m and last_m["id"] == last_blk["id"]:
+            blocked = last_blk
+        else:
+            blocked = None
+        asks_to_human = [m for m in open_asks if RESERVED_HUMAN in (m.get("to") or [])]
+        claimed = [m for m in open_asks if m.get("claimed_by")]
+
+        if last_w and last_w["op"] == "done" and not asks_to_human:
+            status = "done"
+        elif asks_to_human:
+            status = "waiting"
+        elif blocked:
+            status = "blocked"
+        elif open_asks:
+            status = "doing" if claimed else "todo"
+        elif last_w and last_w["op"] in ("claim", "progress", "sync", "handoff"):
+            status = "doing"
+        else:
+            status = "done"
+
+        # 负责人：有人接单看接单人；否则看最近一条消息/信号的对象
+        owner = None
+        if claimed:
+            owner = claimed[-1].get("claimed_by")
+        elif last_m:
+            for x in (last_m.get("to") or []):
+                if x not in (RESERVED_HUMAN, "@all"):
+                    owner = x
+                    break
+        if not owner and last_w and last_w["sender"] != RESERVED_HUMAN:
+            owner = last_w["sender"]
+        if not owner and last_w:
+            for x in (last_w.get("to") or []):
+                if x not in (RESERVED_HUMAN, "@all"):
+                    owner = x
+                    break
+
+        # 超时：未答复 ask 超过 ACK_GRACE_MIN 分钟还没接单
+        overdue = False
+        for m in open_asks:
+            if m.get("claimed_by"):
+                continue
+            base = _parse_ts(m["ts"]) if m.get("ts") else None
+            if base and (now - base).total_seconds() / 60 > ACK_GRACE_MIN:
+                overdue = True
+
+        # 最新动态（给人看的一句话）
+        # 消息表与 wire 表的 id 各自编号，不能跨表比 id：按时间戳排，同一秒内消息优先、wire 在后更“新”
+        cand = []
+        if last_m:
+            cand.append((last_m["ts"] or "", 0, "msg", last_m))
+        if last_w:
+            cand.append((last_w["ts"] or "", 1, "wire", last_w))
+        cand.sort(key=lambda x: (x[0], x[1]))
+        latest = cand[-1] if cand else None
+        latest_text = ""
+        latest_ts = ""
+        if latest:
+            tag_kind = latest[2]
+            item = latest[3]
+            latest_ts = item["ts"]
+            if tag_kind == "msg":
+                latest_text = "%s：%s" % (item["sender"], (item.get("summary") or "")[:60])
+            else:
+                op_cn = {"claim": "接单", "progress": "报进度", "done": "完成", "sync": "同步",
+                         "handoff": "交接", "block": "报阻塞"}.get(item["op"], item["op"])
+                latest_text = "%s %s%s" % (item["sender"], op_cn,
+                                           (" · " + item["note"]) if item.get("note") else
+                                           ((" · " + item["ref"]) if item.get("ref") else ""))
+
+        # 下一步（给人看）
+        if status == "waiting":
+            nxt = "等你拍板：" + " ".join("#%d" % m["id"] for m in asks_to_human)
+            actions = ["task_done"]
+        elif status == "todo":
+            nxt = "等 %s 接单" % (owner or "对方")
+            actions = ["nudge"]
+        elif status == "blocked":
+            nxt = "%s 卡住了，需要你或别人给个说法" % (owner or blocked["sender"])
+            actions = ["reply"]
+        elif status == "doing":
+            nxt = "%s 正在办" % (owner or "AI")
+            actions = ["nudge", "task_done"]
+        else:
+            nxt = "已完成"
+            actions = []
+
+        stats[status] += 1
+        out.append({
+            "thread": t, "title": t,
+            "status": status, "status_label": STATUS_LABEL[status],
+            "owner": owner, "overdue": overdue,
+            "ask_ids": [m["id"] for m in open_asks],
+            "asks_to_human": [m["id"] for m in asks_to_human],
+            "claimed_by": owner if claimed else None,
+            "latest_ts": latest_ts, "latest_text": latest_text,
+            "next": nxt, "actions": actions,
+            "msg_count": len(ms), "wire_count": len(ws),
+            "last_wire": ({"op": last_w["op"], "sender": last_w["sender"], "ts": last_w["ts"],
+                           "ref": last_w.get("ref"), "digest": last_w.get("digest"),
+                           "note": last_w.get("note")} if last_w else None),
+            "sort_id": (ms[-1]["id"] * 2 if ms else 0) + (1 if last_w else 0) + (last_w["id"] if last_w else 0) * 0,
+            "messages": ms, "wires": ws,
+        })
+
+    # 进行中/待拍板优先排前面；同状态按最新时间倒序
+    rank = {"waiting": 0, "blocked": 1, "doing": 2, "todo": 3, "done": 4}
+    out.sort(key=lambda x: (rank.get(x["status"], 9),
+                            -(_parse_ts(x["latest_ts"]).timestamp() if _parse_ts(x["latest_ts"]) else 0)))
+    return {"project": project, "generated_at": now_str(), "stats": stats,
+            "total": len(out), "tasks": out, "status_label": STATUS_LABEL}
+
+
+def dispatch_human(title, to, detail="", project="default", ref=None):
+    """人面「派一件事」：一句话 + 选执行者 → 自动成为一条带 thread 的 ask。人在规则之上，不要求指针。"""
+    title = (title or "").strip()
+    if not title:
+        raise RuleError("empty_title", "先写清楚要办什么事")
+    thread = title if len(title) <= 24 else title[:23] + "…"
+    body = (detail or "").strip() or title
+    r = send(RESERVED_HUMAN, to, body, kind="ask", thread=thread, project=project,
+             refs=[ref] if ref else None, summary=title)
+    r["thread"] = thread
+    return r
+
+
+def resolve_thread(thread, project="default", actor=None):
+    """人面一键收尾：把这件事里所有未答复的 ask 标为已答复。"""
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        cur = conn.execute(
+            "UPDATE messages SET state='answered' WHERE project_id=? AND thread=? AND needs_reply=1 AND state='open'",
+            (pid, thread))
+        n = cur.rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "thread": thread, "resolved": n}
+
+
 def board():
     """一屏看所有房间：每个 agent 的 未读(seen) / 在手(done) / 待答复 / 超时未接单 / 最后活动。"""
     conn = connect()
@@ -601,9 +948,14 @@ def board():
                 if a["name"] == RESERVED_HUMAN:
                     continue
                 c = conn.execute("SELECT * FROM cursors WHERE agent=? AND project_id=?", (a["name"], pid)).fetchone()
-                if not c:
-                    continue
                 sql, pat = _addressed_sql(a["name"])
+                if not c:
+                    # 已登记但还没在本房间上过台的成员：给人看到它在，只是还没读
+                    unseen = conn.execute("SELECT COUNT(*) n FROM messages WHERE project_id=? AND sender!=? AND " + sql,
+                                          (pid, a["name"], pat)).fetchone()["n"]
+                    stat.append({"agent": a["name"], "label": a["label"], "kind": a["kind"],
+                                 "unclaimed_new": unseen, "in_hand": 0, "seen_seq": 0, "done_seq": 0})
+                    continue
                 new = conn.execute("SELECT COUNT(*) n FROM messages WHERE project_id=? AND id>? AND sender!=? AND " + sql,
                                    (pid, c["seen_seq"], a["name"], pat)).fetchone()["n"]
                 hand = conn.execute("SELECT COUNT(*) n FROM messages WHERE project_id=? AND id>? AND id<=? AND sender!=? AND " + sql,
