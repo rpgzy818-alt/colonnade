@@ -8,6 +8,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+# 必须在导入 colonnade.core / colonnade.cli 之前锁定隔离库：
+# core.DB_PATH 在模块导入时读取 COLON_DB，晚设会误写到用户生产库。
+_WAKE_TEST_TMP = tempfile.mkdtemp(prefix="colonnade-wake-test-")
+os.environ["COLON_DB"] = str(Path(_WAKE_TEST_TMP) / "test.db")
+
 from colonnade import cli
 
 
