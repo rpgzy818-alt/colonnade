@@ -311,7 +311,7 @@ section { padding: 92px 0; }
     <div class="hero-copy">
       <span class="eyebrow">银海星遥 · 开源免费 · 本地 AI 工位</span>
       <h1 class="display">你的 AI 们，<br>在同一条回廊里上班。</h1>
-      <p class="lead">回廊是一个免费的电脑小工具。把你常用的几个 AI 助手（Claude、千问、Trae、Cursor……）拉进同一个「房间」：<b>你只管派活、看进度、点头或摇头</b>，它们之间的传话自己完成。</p>
+      <p class="lead">回廊是一个免费的电脑小工具。把你常用的几个 AI 助手（千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊……）拉进同一个「房间」：<b>你只管派活、看进度、点头或摇头</b>，它们之间的传话自己完成。</p>
       <div class="hero-cta">
         <a class="btn btn-primary" href="#understand">一分钟看懂 <span class="arw">↓</span></a>
         <a class="btn btn-ghost" href="#how">怎么用</a>
@@ -359,7 +359,7 @@ section { padding: 92px 0; }
           <li><b>一屏看清进度</b>：谁在忙、做到哪、卡在哪，一眼看全</li>
           <li><b>该你拍板的事会置顶</b>：不用翻聊天记录找「在等我回什么」</li>
           <li><b>说过的话有记录</b>：AI 说「改完了」要拿改过的文件作证，不能空口说</li>
-          <li><b>多个项目分房间</b>：各管各的，不会串台</li>
+          <li><b>大厅管总，房间干活</b>：大厅是总控台看所有项目；每个项目一个房间，成员、任务互不串台</li>
         </ul>
       </div>
       <div class="qcard q-money answer">
@@ -534,11 +534,12 @@ cd Colonnade
       </div>
     </div>
     <div class="know">
-      <div><i>兼容</i><span><b>不挑 AI</b>：Claude Code、Codex、Cursor、Trae、千问办公，或任何能读文件、能跑命令的 AI 都能上台；支持 MCP 的客户端还能免配置接入。</span></div>
+      <div><i>兼容</i><span><b>不挑 AI</b>：Claude Code、Codex、Cursor、Trae、千问办公、WorkBuddy、百度搭子、小浣熊——任何能读文件、能跑命令的 AI 都能上台；支持 MCP 的客户端还能免配置接入。</span></div>
       <div><i>说明</i><span><b>开工由你喊一声「上台」</b>：AI 收到消息后，等你一句话就开始干活；支持自动触发的客户端也可以直接开跑。它是工位，方向盘在你手里。</span></div>
       <div><i>说明</i><span><b>决定权始终在你</b>：方案选哪个、要不要发，都会出现在「待你拍板」里，等你点头。</span></div>
       <div><i>说明</i><span><b>它专注协作这一件事</b>：消息、看板、记录都极简；完整内容留在你自己的文档和代码里。</span></div>
       <div><i>技术</i><span><b>零第三方依赖</b>：纯 Python 标准库写成，服务只监听本机 <code>127.0.0.1</code>，没有云端、没有遥测。</span></div>
+      <div><i>提醒</i><span><b>每个房间一个 watcher 开关</b>：开了，Agent 上台就会挂上巡桥（定时看新消息）；关了就不打扰。开关写在房间墙上，每次上台都会检查。</span></div>
       <div><i>开源</i><span><b>MIT 协议</b>：可自用、可改、可分叉；欢迎提 Issue 和 PR。</span></div>
     </div>
   </div>

@@ -270,13 +270,46 @@ def cmd_init(args):
 def cmd_join(args):
     who = args.name if args.name.startswith("@") else "@" + args.name
     kind = "human" if who == core.RESERVED_HUMAN else "agent"
-    r = _http("POST", "/api/join", {"name": who, "kind": kind, "label": args.label})
+    proj = _project(args) if (getattr(args, "project", None) or getattr(args, "room", False)) else None
+    r = _http("POST", "/api/join", {"name": who, "kind": kind, "label": args.label,
+                                    "project": proj, "role": getattr(args, "role", None)})
     _die_if_error(r)
     if args.me:
         IDENTITY_FILE.write_text(who, encoding="utf-8")
-        print("已登记 %s，并设为本机身份" % who)
+    bits = ["已登记 %s" % who]
+    if args.me:
+        bits.append("设为本机身份")
+    if proj:
+        bits.append("加入房间 %s%s" % (proj, ("（身份：" + args.role + "）") if getattr(args, "role", None) else ""))
+    print("，".join(bits))
+    if proj:
+        _print_checklist(args, proj, who)
+
+
+def _room_brief(args, proj):
+    r = _http("GET", "/api/room?key=" + urllib.parse.quote(proj))
+    if isinstance(r, dict) and r.get("key"):
+        return r
+    return None
+
+
+def _print_checklist(args, proj, who=None):
+    """上桥检查清单：身份 / 房间内职责 / watcher 状态 / 未读。"""
+    room = _room_brief(args, proj)
+    if not room:
+        return
+    me = who or _identity(args, required=False)
+    role = ""
+    for m in room.get("members") or []:
+        if m["agent"] == me:
+            role = m.get("role") or ""
+    print("上桥检查清单（%s · %s）" % (room["name"], room["key"]))
+    print("  1. 身份：%s%s" % (me or "未设置", ("　房间内职责：" + role + "（进入即按此身份说话办事）") if role else "　房间内职责：未设定"))
+    if room.get("watcher"):
+        print("  2. watcher：开 → 挂上巡桥：`./bin/colon watch --interval 60`（后台跑）或设定时任务每 60 秒 `colon poll`")
     else:
-        print("已登记 %s" % who)
+        print("  2. watcher：关 → 不要挂 watcher；如果你之前挂过，先停掉自己的 watcher / 定时任务")
+    print("  3. 读未读：`./bin/colon poll` → 逐条 `read` / `claim` → 办完 `ack --proof`；机面信号 `./bin/colon wire pull`")
 
 
 def cmd_whoami(args):
@@ -285,7 +318,9 @@ def cmd_whoami(args):
         print("未设置身份（--as / COLON_AGENT / ~/.colonnade/identity 都没有）")
         return
     src = "--as" if getattr(args, "as_", None) else ("COLON_AGENT" if os.environ.get("COLON_AGENT") else "identity 文件")
-    print("身份：%s（来源：%s）  项目：%s" % (who, src, _project(args)))
+    proj = _project(args)
+    print("身份：%s（来源：%s）  项目：%s" % (who, src, proj))
+    _print_checklist(args, proj, who)
 
 
 def cmd_use(args):
@@ -302,14 +337,89 @@ def cmd_use(args):
 
 def cmd_project(args):
     if args.action == "list":
-        r = _http("GET", "/api/projects")
+        r = _http("GET", "/api/hall")
         _die_if_error(r)
-        for p in r["items"]:
-            print("%-14s %-12s %s" % (p["key"], p["name"], p.get("root") or ""))
+        for p in r["rooms"]:
+            print("%-14s %-14s 成员 %-2d watcher %s  %s" % (
+                p["key"], p["name"], p["members"], "开" if p["watcher"] else "关", p.get("root") or ""))
         return
-    r = _http("POST", "/api/projects", {"key": args.key, "name": args.name, "root": args.root})
+    if args.action == "edit":
+        payload = {"key": args.key, "name": args.name, "new_key": getattr(args, "new_key", None),
+                   "root": args.root, "about": getattr(args, "about", None)}
+        if getattr(args, "watcher", None) is not None:
+            payload["watcher"] = args.watcher == "on"
+        r = _http("POST", "/api/room/update", payload)
+        _die_if_error(r)
+        print("房间已更新：%s（%s）watcher=%s" % (r["key"], r["name"], "开" if r.get("watcher") else "关"))
+        return
+    r = _http("POST", "/api/projects", {"key": args.key, "name": args.name, "root": args.root,
+                                        "about": getattr(args, "about", None)})
     _die_if_error(r)
     print("房间就绪：%s（%s）" % (r["key"], r["name"]))
+
+
+def cmd_role(args):
+    proj = _project(args)
+    who = args.agent if args.agent.startswith("@") else "@" + args.agent
+    r = _http("POST", "/api/member/role", {"project": proj, "agent": who, "role": args.role})
+    _die_if_error(r)
+    print("已设定：%s 在 %s 的身份 = %s" % (who, proj, r.get("role") or "（清空）"))
+
+
+def cmd_member(args):
+    proj = _project(args)
+    if args.action == "list":
+        r = _room_brief(args, proj)
+        if not r:
+            raise SystemExit("✗ 房间不存在：%s" % proj)
+        if not r["members"]:
+            print("（还没有成员；让 Agent 自己进来：colon join @name --project %s --role \"身份\"）" % proj)
+        for m in r["members"]:
+            print("%-14s %-22s %s" % (m["agent"], m.get("role") or "（未设身份）", m.get("joined") or ""))
+        return
+    if args.action == "remove":
+        who = args.agent if args.agent.startswith("@") else "@" + args.agent
+        r = _http("POST", "/api/member/remove", {"project": proj, "agent": who})
+        _die_if_error(r)
+        print("已移出：%s ← %s" % (who, proj))
+
+
+def cmd_watcher(args):
+    proj = _project(args)
+    r = _http("POST", "/api/room/update", {"key": proj, "watcher": args.state == "on"})
+    _die_if_error(r)
+    if r.get("watcher"):
+        print("房间 %s 的 watcher 已开启：成员上桥时会看到「挂 watcher / 定时巡桥」的检查项。本机先挂上：" % proj)
+        print("  ./bin/colon watch --interval 60 &")
+    else:
+        print("房间 %s 的 watcher 已关闭：成员上桥时应停掉自己的 watcher。" % proj)
+
+
+def cmd_watch(args):
+    """挂 watcher：每隔 N 秒看一眼本房间有没有新活，有新活就打印（给 agent 定时巡桥用）。阻塞运行，Ctrl-C 停。"""
+    who = _identity(args)
+    proj = _project(args)
+    seen = 0
+    interval = max(5, int(args.interval or 60))
+    print("watcher 已挂上：%s @ %s，每 %d 秒看一次（Ctrl-C 停）" % (proj, who, interval), flush=True)
+    while True:
+        room = _room_brief(args, proj)
+        if room is None:
+            print("✗ 房间不存在，watcher 退出", file=sys.stderr)
+            return
+        if not room.get("watcher"):
+            print("watcher 已关（房间开关为关），退出。", flush=True)
+            return
+        q = urllib.parse.urlencode({"agent": who, "project": proj})
+        d = _http("GET", "/api/peek?" + q)
+        n = int(d.get("new") or 0) if isinstance(d, dict) else 0
+        if n != seen:
+            seen = n
+            if n:
+                print("[%s] 有新东西等你：未读 %d 条（运行 ./bin/colon poll 读）" % (time.strftime("%H:%M:%S"), n), flush=True)
+            else:
+                print("[%s] 已清空。" % time.strftime("%H:%M:%S"), flush=True)
+        time.sleep(interval)
 
 
 # ------------------------------------------------------------ 消息
@@ -592,9 +702,11 @@ def build_parser():
     sp.add_argument("--port", type=int)
     sp.add_argument("--no-notify", action="store_true")
 
-    sp = add("join", cmd_join, "登记一个新成员")
+    sp = add("join", cmd_join, "登记成员并加入本房间：colon join @claude --role \"后端\"")
     sp.add_argument("name")
     sp.add_argument("--label")
+    sp.add_argument("--role", help="房间内身份/职责，如 产品经理 / 后端 / 测试")
+    sp.add_argument("--room", action="store_true", help="加入当前房间（默认带 --project 时即加入）")
     sp.add_argument("--me", action="store_true", help="同时设为本机身份")
 
     add("whoami", cmd_whoami, "我是谁、在哪个房间")
@@ -602,11 +714,28 @@ def build_parser():
     sp = add("use", cmd_use, "切换当前房间")
     sp.add_argument("key")
 
-    sp = add("project", cmd_project, "房间管理：list / add")
-    sp.add_argument("action", choices=["list", "add"])
+    sp = add("project", cmd_project, "房间管理：list / add / edit")
+    sp.add_argument("action", choices=["list", "add", "edit"])
     sp.add_argument("key", nargs="?")
     sp.add_argument("--name")
+    sp.add_argument("--new-key", dest="new_key", help="改房间 key")
     sp.add_argument("--root")
+    sp.add_argument("--about")
+    sp.add_argument("--watcher", choices=["on", "off"])
+
+    sp = add("role", cmd_role, "设定成员在房间里的身份：colon role @buddy \"后端\"")
+    sp.add_argument("agent")
+    sp.add_argument("role")
+
+    sp = add("member", cmd_member, "房间成员：list / remove")
+    sp.add_argument("action", choices=["list", "remove"])
+    sp.add_argument("agent", nargs="?")
+
+    sp = add("watcher", cmd_watcher, "房间 watcher 开关：on / off")
+    sp.add_argument("state", choices=["on", "off"])
+
+    sp = add("watch", cmd_watch, "挂 watcher：定时巡桥，有新活就提示（Ctrl-C 停）")
+    sp.add_argument("--interval", type=int, default=60)
 
     sp = add("send", cmd_send, "发言：colon send @buddy \"正文\" --kind ask --thread 话题")
     sp.add_argument("to")

@@ -149,12 +149,31 @@ CREATE TABLE IF NOT EXISTS wire_cursors (
   PRIMARY KEY (agent, project_id)
 );
 CREATE INDEX IF NOT EXISTS idx_wire_proj ON wire(project_id, id);
+
+-- 房间成员：只有「自己进来过」的 agent 才在名单里；role 是房间内身份，进房先读、必须扮演。
+CREATE TABLE IF NOT EXISTS room_members (
+  project_id INTEGER NOT NULL,
+  agent      TEXT NOT NULL,
+  role       TEXT,
+  joined     TEXT NOT NULL,
+  PRIMARY KEY (project_id, agent)
+);
 """
+
+
+def _migrate(conn):
+    """老库升级：projects 加 watcher / about 列。"""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(projects)").fetchall()}
+    if "watcher" not in cols:
+        conn.execute("ALTER TABLE projects ADD COLUMN watcher INTEGER NOT NULL DEFAULT 0")
+    if "about" not in cols:
+        conn.execute("ALTER TABLE projects ADD COLUMN about TEXT")
 
 
 def init_db():
     conn = connect()
     conn.executescript(SCHEMA)
+    _migrate(conn)
     now = now_str()
     if not conn.execute("SELECT 1 FROM projects WHERE key='default'").fetchone():
         conn.execute("INSERT INTO projects(key, name, root, created) VALUES(?,?,?,?)",
@@ -176,22 +195,42 @@ def slugify(text):
     return s
 
 
-def add_project(key, name=None, root=None):
+def add_project(key, name=None, root=None, about=None):
     key = slugify(key)
     conn = connect()
     row = conn.execute("SELECT * FROM projects WHERE key=?", (key,)).fetchone()
     if row:
-        if name or root:
-            conn.execute("UPDATE projects SET name=COALESCE(?,name), root=COALESCE(?,root) WHERE key=?",
-                         (name, root, key))
-            conn.commit()
+        conn.execute("UPDATE projects SET name=COALESCE(?,name), root=COALESCE(?,root), about=COALESCE(?,about) WHERE key=?",
+                     (name, root, about, key))
+        conn.commit()
         conn.close()
         return get_project(key)
-    conn.execute("INSERT INTO projects(key, name, root, created) VALUES(?,?,?,?)",
-                 (key, name or key, root, now_str()))
+    conn.execute("INSERT INTO projects(key, name, root, about, created) VALUES(?,?,?,?,?)",
+                 (key, name or key, root, about, now_str()))
     conn.commit()
     conn.close()
     return get_project(key)
+
+
+def update_project(key, name=None, new_key=None, root=None, about=None, watcher=None):
+    """改房间信息：名称 / key / 目录 / 简介 / watcher 开关。改 key 时一并搬迁该房间的消息、游标、成员。"""
+    conn = connect()
+    try:
+        row = conn.execute("SELECT * FROM projects WHERE key=?", (key,)).fetchone()
+        if not row:
+            raise RuleError("no_project", "项目不存在：%s" % key)
+        pid = row["id"]
+        nk = slugify(new_key) if new_key and new_key != key else key
+        if nk != "default" and row["key"] == "default":
+            raise RuleError("reserved", "大厅（default）的 key 不能改名")
+        if nk != key and conn.execute("SELECT 1 FROM projects WHERE key=?", (nk,)).fetchone():
+            raise RuleError("dup_key", "key 已被占用：%s" % nk)
+        conn.execute("UPDATE projects SET key=?, name=COALESCE(?,name), root=COALESCE(?,root), about=COALESCE(?,about), watcher=COALESCE(?,watcher) WHERE id=?",
+                     (nk, name or None, root, about, None if watcher is None else int(bool(watcher)), pid))
+        conn.commit()
+        return get_project(nk)
+    finally:
+        conn.close()
 
 
 def get_project(key):
@@ -224,20 +263,34 @@ def _pid(conn, project):
 
 # ---------------------------------------------------------------- 成员
 
-def join(name, kind="agent", label=None):
+def join(name, kind="agent", label=None, project=None, role=None):
+    """成员自己进来登记。带 project 即同时加入该房间（可带房间内身份 role）。"""
     if not AGENT_RE.match(name or ""):
         raise RuleError("bad_name", "名字不合法：%r" % name, "形如 @claude / @trae / @qwen，@ 开头，2-24 位字母数字中文连字符")
     if name == RESERVED_HUMAN and kind != "human":
         raise RuleError("reserved", "@human 是保留给网页端真人的身份，agent 请换个名字")
+    role = (role or "").strip() or None
+    if role and len(role) > 40:
+        raise RuleError("bad_role", "房间内身份最多 40 字")
     conn = connect()
-    conn.execute(
-        "INSERT INTO agents(name, kind, label, created, last_seen) VALUES(?,?,?,?,?) "
-        "ON CONFLICT(name) DO UPDATE SET label=COALESCE(excluded.label, agents.label), last_seen=excluded.last_seen",
-        (name, kind, label or name.lstrip("@"), now_str(), now_str()),
-    )
-    conn.commit()
-    conn.close()
-    return {"ok": True, "name": name, "kind": kind, "label": label or name.lstrip("@")}
+    try:
+        conn.execute(
+            "INSERT INTO agents(name, kind, label, created, last_seen) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(name) DO UPDATE SET label=COALESCE(excluded.label, agents.label), last_seen=excluded.last_seen",
+            (name, kind, label or name.lstrip("@"), now_str(), now_str()),
+        )
+        if project:
+            pid = _pid(conn, project)
+            conn.execute(
+                "INSERT INTO room_members(project_id, agent, role, joined) VALUES(?,?,?,?) "
+                "ON CONFLICT(project_id, agent) DO UPDATE SET role=COALESCE(excluded.role, room_members.role)",
+                (pid, name, role, now_str()),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "name": name, "kind": kind, "label": label or name.lstrip("@"),
+            "project": project, "role": role}
 
 
 def list_agents():
@@ -245,6 +298,52 @@ def list_agents():
     rows = [dict(r) for r in conn.execute("SELECT * FROM agents ORDER BY kind DESC, name").fetchall()]
     conn.close()
     return rows
+
+
+def room_members(project="default"):
+    """房间成员名单（只含自己 join 进来的；不含 @human）。"""
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        rows = conn.execute(
+            "SELECT m.agent, m.role, m.joined, a.kind, a.label, a.last_seen FROM room_members m "
+            "JOIN agents a ON a.name=m.agent WHERE m.project_id=? ORDER BY m.joined, m.agent", (pid,)).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def set_role(project, agent, role):
+    role = (role or "").strip() or None
+    if role and len(role) > 40:
+        raise RuleError("bad_role", "房间内身份最多 40 字")
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        cur = conn.execute("UPDATE room_members SET role=? WHERE project_id=? AND agent=?", (role, pid, agent))
+        if cur.rowcount == 0:
+            raise RuleError("not_member", "%s 不在这个房间的成员里" % agent, "让对方先加入：colon join %s --project %s" % (agent, project))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "project": project, "agent": agent, "role": role}
+
+
+def remove_member(project, agent):
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        cur = conn.execute("DELETE FROM room_members WHERE project_id=? AND agent=?", (pid, agent))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "project": project, "agent": agent, "removed": cur.rowcount}
+
+
+def _is_member(conn, pid, agent):
+    if agent == RESERVED_HUMAN:
+        return True
+    return bool(conn.execute("SELECT 1 FROM room_members WHERE project_id=? AND agent=?", (pid, agent)).fetchone())
 
 
 def check_agent(conn, name, field="agent"):
@@ -258,7 +357,7 @@ def check_agent(conn, name, field="agent"):
     return name
 
 
-def _check_to(conn, to):
+def _check_to(conn, to, pid=None):
     if isinstance(to, str):
         to = [t.strip() for t in re.split(r"[,，\s]+", to) if t.strip()]
     to = [t.strip() for t in (to or [])] or ["@all"]
@@ -271,7 +370,10 @@ def _check_to(conn, to):
             raise RuleError("bad_to", "收件人不合法：%s" % t)
         if not conn.execute("SELECT 1 FROM agents WHERE name=?", (t,)).fetchone():
             raise RuleError("unknown_to", "收件人不在回廊里：%s" % t,
-                            "让对方先 colon join %s，或写成 @all" % t)
+                            "让对方先加入本房间：colon join %s --project <房间key>，或写成 @all" % t)
+        if pid is not None and not _is_member(conn, pid, t):
+            raise RuleError("not_member", "%s 还没加入这个房间" % t,
+                            "成员名单只认自己进来的：让对方执行 colon join %s --project <房间key> --role \"身份\"；或写成 @all" % t)
         out.append(t)
     return out
 
@@ -336,8 +438,8 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
     conn = connect()
     try:
         check_agent(conn, sender, "sender")
-        to = _check_to(conn, to)
         pid = _pid(conn, project)
+        to = _check_to(conn, to, pid)
         if needs_reply is None:
             needs_reply = 1 if kind == "ask" else 0
         m = dict(meta or {})
@@ -666,8 +768,8 @@ def wire_post(sender, to, thread, op, ref=None, digest=None, note="", payload=No
     conn = connect()
     try:
         check_agent(conn, sender, "sender")
-        to = _check_to(conn, to)
         pid = _pid(conn, project)
+        to = _check_to(conn, to, pid)
         cur = conn.execute(
             "INSERT INTO wire(ts, project_id, sender, to_json, thread, op, ref, digest, note, payload) "
             "VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -994,3 +1096,45 @@ def board():
         return {"projects": out, "generated_at": now_str()}
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------------- 大厅 · 总控
+
+def room_info(project="default"):
+    """一个房间的概况：基本信息 + 成员名单 + watcher 开关 + 任务统计。"""
+    p = get_project(project)
+    d = tasks(p["key"])
+    return {"key": p["key"], "name": p["name"], "root": p.get("root"), "about": p.get("about"),
+            "watcher": bool(p.get("watcher")), "created": p.get("created"),
+            "members": room_members(p["key"]), "stats": d["stats"], "task_count": len(d["tasks"])}
+
+
+def hall():
+    """大厅（总控台）：所有房间一屏总览——成员数、任务状态、watcher、最后活动。"""
+    conn = connect()
+    try:
+        projects = [dict(r) for r in conn.execute("SELECT * FROM projects ORDER BY id").fetchall()]
+        last = {r["project_id"]: dict(r) for r in conn.execute(
+            "SELECT project_id, MAX(ts) t, COUNT(*) n FROM messages GROUP BY project_id").fetchall()}
+        mcount = {r["project_id"]: r["n"] for r in conn.execute(
+            "SELECT project_id, COUNT(*) n FROM room_members GROUP BY project_id").fetchall()}
+    finally:
+        conn.close()
+    rooms = []
+    for p in projects:
+        d = tasks(p["key"])
+        l = last.get(p["id"], {})
+        rooms.append({
+            "key": p["key"], "name": p["name"], "root": p.get("root"), "about": p.get("about"),
+            "watcher": bool(p.get("watcher")), "created": p.get("created"),
+            "is_hall": p["key"] == "default",
+            "members": mcount.get(p["id"], 0),
+            "stats": d["stats"], "total": l.get("n", 0), "last_active": l.get("t"),
+        })
+    tot = {"rooms": len([r for r in rooms if not r["is_hall"]]), "members": sum(r["members"] for r in rooms),
+           "waiting": sum(r["stats"].get("waiting", 0) for r in rooms),
+           "blocked": sum(r["stats"].get("blocked", 0) for r in rooms),
+           "doing": sum(r["stats"].get("doing", 0) for r in rooms),
+           "todo": sum(r["stats"].get("todo", 0) for r in rooms),
+           "done": sum(r["stats"].get("done", 0) for r in rooms)}
+    return {"rooms": rooms, "totals": tot, "generated_at": now_str()}

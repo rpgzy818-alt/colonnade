@@ -34,10 +34,14 @@ class ColonnadeTest(unittest.TestCase):
         except Exception:
             pass
         conn.execute("DELETE FROM projects WHERE key != 'default'")
+        conn.execute("DELETE FROM room_members")
         conn.commit()
         conn.close()
         core.add_project("p1", "项目一")
         core.add_project("p2", "项目二")
+        for n in ("@alice", "@bob", "@carol"):
+            core.join(n, project="p1")
+            core.join(n, project="p2")
 
     # ---------- 身份 / 项目 ----------
     def test_join_and_reserved_human(self):
@@ -225,6 +229,50 @@ class ColonnadeTest(unittest.TestCase):
     def test_human_not_blocked_by_pointer_rule(self):
         r = core.send("@human", "@bob", "帮我看下这个", kind="ask", thread="随手指派", project="p1")
         self.assertTrue(r["ok"])
+
+    def test_room_members_role_and_membership_gate(self):
+        # 新房间没有任何默认成员
+        core.add_project("p3", "项目三")
+        self.assertEqual(core.room_members("p3"), [])
+        r = core.join("@alice", project="p3", role="产品经理")
+        self.assertEqual(r["role"], "产品经理")
+        self.assertEqual([m["agent"] for m in core.room_members("p3")], ["@alice"])
+        # 不在本房间的成员不能被 @ 到
+        with self.assertRaises(core.RuleError) as cm:
+            core.send("@alice", "@bob", "hi", project="p3")
+        self.assertEqual(cm.exception.code, "not_member")
+        # @all 仍可用
+        core.send("@alice", "@all", "给大家", project="p3")
+        # 改身份 / 移出
+        core.set_role("p3", "@alice", "前端")
+        self.assertEqual(core.room_members("p3")[0]["role"], "前端")
+        core.remove_member("p3", "@alice")
+        self.assertEqual(core.room_members("p3"), [])
+        with self.assertRaises(core.RuleError):
+            core.set_role("p3", "@alice", "后端")
+
+    def test_room_update_rename_and_watcher(self):
+        core.send("@alice", "@bob", "改名前的话", project="p1")
+        r = core.update_project("p1", name="项目一改名", new_key="p1-new", about="简介", watcher=True)
+        self.assertEqual(r["key"], "p1-new")
+        self.assertEqual(r["name"], "项目一改名")
+        self.assertEqual(r["watcher"], 1)
+        self.assertEqual(r["about"], "简介")
+        self.assertEqual(len(core.messages(project="p1-new")), 1)
+        with self.assertRaises(core.RuleError):
+            core.update_project("default", new_key="hall2")
+
+    def test_hall_and_room_info(self):
+        core.join("@carol", project="p1", role="测试")
+        h = core.hall()
+        keys = [x["key"] for x in h["rooms"]]
+        self.assertIn("p1", keys)
+        p1 = [x for x in h["rooms"] if x["key"] == "p1"][0]
+        self.assertEqual(p1["members"], 3)
+        self.assertIn("stats", p1)
+        info = core.room_info("p1")
+        roles = {m["agent"]: m["role"] for m in info["members"]}
+        self.assertEqual(roles.get("@carol"), "测试")
 
 
 if __name__ == "__main__":

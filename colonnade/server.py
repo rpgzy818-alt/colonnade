@@ -70,6 +70,13 @@ def watcher():
 
 
 def ingest_ref(r):
+    if isinstance(r, dict) and r.get("type") == "file":
+        # 文件只记指针不传内容：勾选即「挂路径」，Agent 拿到路径自己读
+        name = str(r.get("name") or "").strip()[:120]
+        path = str(r.get("path") or "").strip()[:400]
+        if not name and not path:
+            return None
+        return {"type": "file", "name": name, "path": path}
     if not isinstance(r, str) or not r.strip():
         return None
     r = r.strip()
@@ -196,9 +203,22 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/message":
                 return self._json(core.read(int(q.get("id", 0))))
             if u.path == "/api/messages":
-                return self._json({"items": core.messages(
-                    limit=int(q.get("limit", 50)), since=int(q.get("since", 0)),
-                    before=int(q.get("before", 0)), project=q.get("project") or "default")})
+                proj = q.get("project") or "default"
+                items = core.messages(limit=int(q.get("limit", 50)), since=int(q.get("since", 0)),
+                                      before=int(q.get("before", 0)), project=proj)
+                conn = core.connect()
+                try:
+                    pid = core._pid(conn, proj)
+                    total = conn.execute("SELECT COUNT(*) n FROM messages WHERE project_id=?", (pid,)).fetchone()["n"]
+                    older = bool(items) and bool(conn.execute(
+                        "SELECT 1 FROM messages WHERE project_id=? AND id < ? LIMIT 1", (pid, items[-1]["id"])).fetchone())
+                finally:
+                    conn.close()
+                return self._json({"items": items, "total": total, "has_more": older})
+            if u.path == "/api/hall":
+                return self._json(core.hall())
+            if u.path == "/api/room":
+                return self._json(core.room_info(q.get("key") or "default"))
             if u.path.startswith("/uploads/"):
                 return self._serve_upload(u.path)
             return self._json({"error": "not found", "path": u.path}, 404)
@@ -233,7 +253,17 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/projects":
                 return self._json(core.add_project(b.get("key") or "", b.get("name"), b.get("root")))
             if u.path == "/api/join":
-                return self._json(core.join(b.get("name") or "", b.get("kind") or "agent", b.get("label")))
+                return self._json(core.join(b.get("name") or "", b.get("kind") or "agent", b.get("label"),
+                                            project=b.get("project"), role=b.get("role")))
+            if u.path == "/api/room/update":
+                return self._json(core.update_project(
+                    b.get("key") or "", name=b.get("name"), new_key=b.get("new_key"), root=b.get("root"),
+                    about=b.get("about"), watcher=b.get("watcher")))
+            if u.path == "/api/member/role":
+                return self._json(core.set_role(b.get("project") or "default", b.get("agent") or "",
+                                                b.get("role") or ""))
+            if u.path == "/api/member/remove":
+                return self._json(core.remove_member(b.get("project") or "default", b.get("agent") or ""))
             if u.path == "/api/task/new":
                 return self._json(core.dispatch_human(
                     b.get("title") or "", b.get("to") or "", detail=b.get("detail") or "",

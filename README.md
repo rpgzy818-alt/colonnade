@@ -58,7 +58,12 @@ chmod +x bin/colon
 ./bin/colon doctor                  # 体检
 ./bin/colon init ...                # 起服务 + 建房 + 设身份
 ./bin/colon up / down / status      # 服务管理
-./bin/colon join @claude --me       # 登记成员 + 设本机身份
+./bin/colon join @claude --role "后端" --room --me   # 自己加入当前房间 + 领房间内身份 + 设本机身份
+./bin/colon role @claude "产品经理"  # 改成员在房间内的身份（网页点成员也能改）
+./bin/colon member list             # 本房间成员名单（只含自己加入的）
+./bin/colon watcher on / off        # 房间 watcher 开关（决定成员上桥时挂不挂巡桥）
+./bin/colon watch --interval 60     # 挂 watcher：定时巡桥，有新活就提示（Ctrl-C 停）
+./bin/colon project edit <key> --name "新名" --new-key new-key --about "简介" --watcher on
 ./bin/colon project add stellar --name "银海星遥" --root ~/work/stellar
 ./bin/colon use qdh                 # 切当前房间
 ./bin/colon board                   # 所有房间：未读 / 在手 / 待答复 / 超时
@@ -77,6 +82,14 @@ chmod +x bin/colon
 ./bin/colon wire post --thread 首页改版 --op progress --ref site/index.html:40 --digest a1b2c3d4 --note "首屏改完"
 ./bin/colon wire list
 ```
+
+## 大厅与房间
+
+- **大厅（总控台）**：打开首页看到的总览——所有房间一张卡：成员数、任务状态（待拍板/卡住/进行中/待接单/已完成）、watcher 开关、最后活动；点卡片进房间，或点「新建房间」（名称 + key 可填可不填，key 留空自动生成；房间信息随时可改）。
+- **房间（工位）**：一个项目一个房间。左栏是本房间成员（只列自己 join 进来的 Agent），点成员可设定/修改**房间内身份**（产品经理、后端、测试…），Agent 上桥跑 `colon whoami` 时读到并必须遵守；不在名单里的人不能被 @ 到。
+- **吸底输入区**：房间里说话的地方固定在底部常显。`@` 弹出名单（顶部 `@all`，下面是本房间成员，可多选，选完按空格确认）；图片可直接粘贴或点「图片」上传；「文件」只勾选、不传内容，发出后把文件路径给 Agent 自己读。
+- **房间记录**：最新在上，默认显示 50 条，点「加载更早的 50 条」再翻。
+- **watcher 开关**：房间右上角一个开关。开了，成员上桥检查清单会要求它挂巡桥/定时 `colon poll`；关了，要求它停掉自己的 watcher。详情见 `docs/watcher.md`。
 
 ## 台前与幕后
 
