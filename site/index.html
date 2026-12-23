@@ -116,7 +116,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
         "纯 Python 标准库、本机运行、数据不上云端",
         "MIT 开源协议、一键复制给 Agent 自动安装",
         "高阶 AI 应用落地与团队 AI 解决方案定制",
-        "长任务聊久了提醒换班，一键复制接棒话术，新会话粘贴继续干",
+        "长任务聊久了提醒换班，一键复制接棒话术，新会话粘贴自动接上并关闭提醒",
         "多 Agent 协作流程设计、AI 工作流编排与本地私有化部署",
         "面向团队的 AI 应用咨询、定制开发与上手培训"
       ],
@@ -775,7 +775,7 @@ ref=site/index.html:40  sha=a1b2c3d4  pct=70</div>
     <div class="sec-head">
       <span class="eyebrow">Long Chat? Hand Off.</span>
       <h2 class="h2">聊久了 AI 会变慢，<br>点一下复制，换一棒接着干。</h2>
-      <p class="lead">同一个会话聊得越久，Agent 每次响应都要带上越来越长的历史——速度变慢、token 消耗变高，还容易忘事。回廊会在对话聊长时提醒你换班：点一下「复制接棒话术」（新会话的开场词），到原 Agent 新开会话粘贴，它就会自动接上进度继续干，不丢任务。</p>
+      <p class="lead">同一个会话聊得越久，Agent 每次响应都要带上越来越长的历史——速度变慢、token 消耗变高，还容易忘事。回廊会在对话聊长时提醒你换班：点一下「复制接棒话术」，到原 Agent 新开会话粘贴，它就会自己上回廊接上进度继续干，不丢任务；新会话接上后这轮提醒自动关掉，等又聊长了再提醒你。</p>
     </div>
     <div class="ctx-grid">
       <div class="ctx-card">
@@ -785,16 +785,16 @@ ref=site/index.html:40  sha=a1b2c3d4  pct=70</div>
       </div>
       <div class="ctx-card">
         <span class="tag">02 · 点一下复制</span>
-        <h3>点「复制接棒话术」，进度一起打包</h3>
-        <p>任务目标、做到哪、下一步做什么，连同交接卡位置一起复制走；不用翻聊天记录，也不用自己整理给下一个会话。</p>
+        <h3>点「复制接棒话术」，其余交给机器</h3>
+        <p>开场词自动打包好，任务目标、做到哪、怎么回来看任务都在里面；不用填表，也不用翻聊天记录、自己整理给下一个会话。</p>
       </div>
       <div class="ctx-card">
         <span class="tag">03 · 新会话粘贴</span>
-        <h3>到原 Agent 新开会话粘贴，自动接上</h3>
-        <p>新开一个会话，把复制的开场词粘进去；它会先读交接卡、再上回廊巡一遍，接着做没完成的活，之前做完的事不用重讲，任务不丢。</p>
+        <h3>到原 Agent 新开会话粘贴，提示自动关掉</h3>
+        <p>新开一个会话，把复制的开场词粘进去；它会自己到回廊报到接任务，从没做完的地方接着干，之前做完的事不用重讲，任务不丢；接上的那一刻，这轮提醒就收起。</p>
       </div>
     </div>
-    <p class="qt-note"><b>为什么更省：</b>新会话不用背着旧历史跑，每次回复更快、token 少花。进阶用户也可用命令行 <code>colon brief</code> / <code>colon resume</code>；规则都在本机运行，数据不出本机。</p>
+    <p class="qt-note"><b>为什么更省：</b>新会话不用背着旧历史跑，每次回复更快、token 少花；回廊按回到回廊的消息重新计数，下一轮再聊长才提醒，不会反复唠叨。进阶用户也可用命令行 <code>colon brief</code> / <code>colon resume</code> / <code>colon take</code>；规则都在本机运行，数据不出本机。</p>
   </div>
 </section>
 

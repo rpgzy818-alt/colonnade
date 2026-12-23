@@ -114,11 +114,12 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 ./bin/colon task list               # 人面看板：一屏看每件事的状态 / 负责人 / 下一步
 ./bin/colon task new "把首屏文案改成普通人版" --to @claude
 ./bin/colon task done --thread 主体认证
-./bin/colon brief --thread 首页改版    # 生成六段一页交接卡骨架并写盘（不进消息）
-./bin/colon resume --thread 首页改版   # 生成新会话开场词，复制即用
+./bin/colon brief --thread 首页改版    # 自动生成机器接棒单并写盘（怎么进房间/怎么接任务/最近进展，无待填）
+./bin/colon resume --thread 首页改版   # 生成新会话开场词（含 take 命令），复制即用
+./bin/colon take $12 --project 首页改版  # 新会话到场接棒：认领 + 刷新接棒单 + 重置基线，提醒随即消失
 ./bin/colon wire pull               # 机面信号：AI 之间收接单/进度/完成/交接
 ./bin/colon wire post --thread 首页改版 --op progress --ref site/index.html:40 --digest a1b2c3d4 --note "首屏改完"
-./bin/colon wire post --thread 首页改版 --op handoff --ref handoffs/首页改版-2026-12-24.md  # 交接并重置体量基线
+./bin/colon wire post --thread 首页改版 --op handoff --ref handoffs/首页改版-2026-12-24.md  # Agent 间交接并重置基线（take 会自动写同类信号）
 ./bin/colon wire list
 ```
 

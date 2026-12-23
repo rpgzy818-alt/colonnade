@@ -135,12 +135,12 @@ cd <本仓库目录>
 
 人/Agent 协作的完整流转（什么状态谁处理、何时结项）：`docs/workflow.md`。
 
-## 会话换班：体量提醒、交接卡、开场词
+## 会话换班：体量提醒、机器接棒单、colon take
 
-- 回廊按房间可见消息的**条数 / 字数**做体量代理（不是模型实际 token）：单线程 **>60 条或 >20,000 字**亮黄提示；距上次交接 **>90 条或 >30,000 字**亮橙建议换班。只提醒、不强断，历史照常可查；阈值可用 `COLON_CTX_THREAD_MSGS` / `COLON_CTX_THREAD_CHARS` / `COLON_CTX_ROOM_MSGS` / `COLON_CTX_ROOM_CHARS` 调整（改后重启服务）。
-- 准备换班：`./bin/colon brief --thread <$12|thread> [--out 交接卡.md]` 生成**六段一页交接卡骨架并写盘**（目标与验收 / 已完成带指针 / 未完成下一步 ≤3 / 关键决策与已否决 / 未决与阻塞 / 约束与回廊指针）。≤1 页、每条带指针、不复述聊天记录；写盘不进消息正文。
-- 补齐交接卡后，发机面信号重置体量基线：`./bin/colon wire post --thread <线程> --op handoff --ref <交接卡路径>`。
-- 新会话接棒：`./bin/colon resume --thread <$12|thread>` 输出开场词，粘贴到新会话即可；先读交接卡 → 上回廊 `whoami → poll` → 只做第 3 节未完成项 → 本线程回复并 ack。网页任务卡上也有一键「交接卡 / 开场词」入口。
+- 回廊按回到回廊的可见消息**条数 / 字数**做体量代理（不是模型实际 token），且都按**上次接棒（take / handoff）之后新增**统计：该任务线程 **>60 条或 >20,000 字**亮黄；房间 **>90 条或 >30,000 字**亮橙建议换班。只提醒、不强断，历史照常可查；阈值可用 `COLON_CTX_THREAD_MSGS` / `COLON_CTX_THREAD_CHARS` / `COLON_CTX_ROOM_MSGS` / `COLON_CTX_ROOM_CHARS` 调整（改后重启服务）。
+- 人侧只做两步：网页任务卡点「复制接棒话术」（或 `./bin/colon resume --thread <$12|thread>`），到原 Agent 新开会话粘贴。开场词已含第一句 `take`；`colon brief --thread <$12|thread>` 只自动生成**机器接棒单**（怎么来这个房间 / 怎么接任务 / 最近进展 / 第一步 take，无【待填】，人不填表），写盘不写消息，也不重置基线。
+- 新会话 Agent 到场第一步必须跑：`./bin/colon --as @你 --project <房间> take <$12|thread>`。它会认领开放 ask、刷新接棒单、写 `wire handoff` 基线；执行后顶栏提醒/任务黄标随即消失，下一轮从此刻按回廊新增消息重新累计。**只点了复制、还没 take，提醒继续亮。**
+- 回廊看不到客户端会话，也不猜新开会话；只认 `take`（或 Agent 间 `wire post --op handoff`）作为接棒信号；客户端内没上回廊的对话不计入。
 
 ## watcher 的边界（别把通知当唤醒）
 
