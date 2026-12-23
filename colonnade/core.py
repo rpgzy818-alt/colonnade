@@ -563,7 +563,26 @@ def resume_text(project="default", ref="", card=None):
         conn.close()
     tid, thread = trow["task_id"], trow["thread"]
     tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
-    owner = tinfo.get("owner") or "@agent"
+    owner = tinfo.get("owner") or ""
+    if not owner or owner == "@agent":
+        # 兜底：未接单且最后消息发给 @all 时，从本线程历史消息里找第一个具名 Agent 收件人
+        conn = connect()
+        try:
+            for rr in conn.execute(
+                    "SELECT to_json FROM messages WHERE project_id=? AND thread=? ORDER BY id ASC",
+                    (pid, thread)).fetchall():
+                try:
+                    tos = json.loads(rr["to_json"] or "[]")
+                except Exception:
+                    tos = []
+                pick = [x for x in tos if x not in (RESERVED_HUMAN, "@all")]
+                if pick:
+                    owner = pick[0]
+                    break
+        finally:
+            conn.close()
+    if not owner:
+        owner = "@agent"
     role = ""
     if owner and owner != "@agent":
         conn = connect()

@@ -588,6 +588,10 @@ class ColonnadeTest(unittest.TestCase):
             self.assertIn("读交接卡", rs["text"])
             self.assertIn("whoami", rs["text"])
             self.assertEqual(rs["owner"], "@bob")
+            # 未接单且最后一条发给 @all 时，owner 从线程历史收件人兜底，不退化成 @agent
+            core.send("@human", "@all", "补充一条全员可见", kind="say", thread="交接卡测试", project="p1")
+            rs2 = core.resume_text("p1", "$%d" % tid, card=out)
+            self.assertEqual(rs2["owner"], "@bob")
 
     def test_db_path_follows_env_after_import(self):
         """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""
