@@ -858,7 +858,7 @@ def tasks(project="default"):
 
     状态机（从证据推，不靠人手工维护）：
       blocked  —— 最新是一条未解除的 blocker（之后没人在这件事上说话）
-      waiting  —— 有发给 @human 的未答复 ask（等你拍板）
+      waiting  —— 有发给 @human 的未答复 ask（待你决策）
       done     —— 有未答复 ask 但最新 wire 是 done；或这件事只有协作、没有悬而未决的 ask
       doing    —— ask 已有人接单 / 收到 progress·sync·handoff 信号
       todo     —— 有未答复 ask，还没人接单
@@ -977,13 +977,13 @@ def tasks(project="default"):
 
         # 下一步（给人看）
         if status == "waiting":
-            nxt = "等你拍板：" + " ".join("#%d" % m["id"] for m in asks_to_human)
+            nxt = "待你决策：" + " ".join("#%d" % m["id"] for m in asks_to_human)
             actions = ["task_done"]
         elif status == "todo":
             nxt = "等 %s 接单" % (owner or "对方")
             actions = ["nudge"]
         elif status == "blocked":
-            nxt = "%s 卡住了，需要你或别人给个说法" % (owner or blocked["sender"])
+            nxt = "%s 反馈任务受阻，需你或相关成员协助处理" % (owner or blocked["sender"])
             actions = ["reply"]
         elif status == "doing":
             nxt = "%s 正在办" % (owner or "AI")

@@ -79,12 +79,31 @@
   .room .badge-n{font-family:var(--mono);font-size:10.5px;background:var(--sand);color:#fff;border-radius:999px;padding:0 6px;min-width:18px;text-align:center;line-height:17px}
   .add-room{margin:6px 8px 0;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
   .add-room:hover{color:var(--accent-2)}
-  .member{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--ink-2);border-radius:8px;cursor:pointer}
-  .member:hover{background:var(--surface)}
-  .member .av{width:22px;height:22px;border-radius:7px;background:var(--surface-2);color:var(--accent-2);display:grid;place-items:center;font-size:11px;font-weight:600;flex-shrink:0;font-family:var(--mono)}
-  .member .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .member .rl{margin-left:auto;font-size:11px;color:var(--faint);white-space:nowrap;max-width:84px;overflow:hidden;text-overflow:ellipsis}
-  .member .rl.set{color:var(--accent-2)}
+  aside{display:flex;flex-direction:column}
+  .member{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--ink-2)}
+  .mcard{padding:8px 10px 7px;border-radius:10px;border:1px solid transparent;margin-bottom:4px;transition:border-color .15s,background .15s}
+  .mcard:hover{border-color:var(--line);background:#fff}
+  .mcard .mc-top{display:flex;align-items:center;gap:8px;min-width:0}
+  .mcard .av{width:24px;height:24px;border-radius:7px;background:var(--surface-2);color:var(--accent-2);display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0;font-family:var(--mono)}
+  .mcard .nm{font-weight:600;color:var(--ink);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mcard .mc-role{font-size:11.5px;color:var(--faint);margin:3px 0 0 32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mcard .mc-role.set{color:var(--accent-2)}
+  .mcard .mc-foot{display:flex;align-items:center;gap:6px;margin:5px 0 0 32px}
+  .mcard .mc-btn{height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line-strong);background:#fff;color:var(--ink-2);font-size:11px;font-weight:600;line-height:20px}
+  .mcard .mc-btn:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
+  .mcard .mc-hint{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  aside .quota{margin-top:auto;padding:12px 11px 11px;border-radius:12px;background:linear-gradient(160deg,#FFF6EC,#FFFDF9 60%,#F3FAF8);border:1px solid #F1DDC6;font-size:11.5px;color:var(--ink-2);line-height:1.6}
+  aside .quota .q-k{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--sand-ink);display:flex;align-items:center;gap:5px}
+  aside .quota .q-t{font-size:12.5px;font-weight:700;color:var(--ink);margin:3px 0 6px;line-height:1.45}
+  aside .quota p{margin:0 0 8px;color:var(--muted);font-size:11px}
+  aside .quota .qbar{display:flex;align-items:center;gap:6px;margin:3px 0}
+  aside .quota .qbar span{font-size:10.5px;color:var(--faint);width:46px;flex-shrink:0}
+  aside .quota .qbar .tr{flex:1;height:6px;border-radius:99px;background:#EADFD1;overflow:hidden;display:flex;gap:2px}
+  aside .quota .qbar i{display:block;height:100%;border-radius:99px;background:var(--sand)}
+  aside .quota .qbar.good .tr{background:transparent}
+  aside .quota .qbar.good i{background:var(--accent)}
+  aside .quota .q-hand{margin-top:8px;padding-top:7px;border-top:1px dashed #EAD7C0;font-size:10.5px;color:var(--muted)}
+  aside .quota code{font-family:var(--mono);font-size:10px;background:#fff;border:1px solid #EAD7C0;border-radius:4px;padding:0 4px;color:var(--sand-ink)}
   aside .tip{margin:18px 8px 0;font-size:11.5px;color:var(--faint);line-height:1.7;border-top:1px solid var(--line);padding-top:12px}
 
   main{flex:1;min-width:0;overflow:auto;padding:22px 26px 200px;position:relative}
@@ -234,7 +253,7 @@
   .more-row button{margin-top:2px}
 
   /* 吸底输入区 */
-  #composer{position:fixed;left:0;right:0;bottom:0;z-index:15;background:linear-gradient(180deg,rgba(247,249,250,0) 0%,rgba(247,249,250,.96) 26%,var(--paper) 52%);padding:18px 26px 14px;display:none}
+  #composer{position:fixed;left:224px;right:0;bottom:0;z-index:15;background:linear-gradient(180deg,rgba(247,249,250,0) 0%,rgba(247,249,250,.96) 26%,var(--paper) 52%);padding:18px 26px 14px;display:none}
   #composer.show{display:block}
   body.hall-mode main{padding-bottom:48px}
   .compose-inner{max-width:980px;margin:0 auto;background:#fff;border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 8px 28px rgba(16,26,24,.12);padding:10px 12px 8px;position:relative}
@@ -246,11 +265,11 @@
   .pref .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
   .pref .px{border:0;background:transparent;color:var(--faint);font-size:14px;line-height:1;padding:0 2px}
   .pref .px:hover{color:var(--danger)}
-  .compose-row{display:flex;align-items:flex-end;gap:6px}
+  .compose-row{display:flex;align-items:center;gap:6px}
   .icon-btn{height:34px;min-width:34px;padding:0 9px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink-2);font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0}
   .icon-btn:hover{border-color:var(--accent);color:var(--accent-2)}
   .icon-btn.at{font-family:var(--mono);font-weight:700;font-size:14px}
-  #cInput{flex:1;border:0;box-shadow:none;padding:7px 6px;resize:none;min-height:36px;max-height:150px;line-height:1.55;background:transparent}
+  #cInput{flex:1;border:0;box-shadow:none;padding:7px 8px;margin:0;resize:none;min-height:36px;max-height:150px;line-height:22px;background:transparent;vertical-align:middle}
   .send-btn{height:36px;padding:0 18px;border-radius:999px;border:0;background:var(--accent);color:#fff;font-weight:600;font-size:13px;flex-shrink:0}
   .send-btn:hover{background:var(--accent-2)}
   .send-btn:disabled{opacity:.5}
@@ -312,7 +331,7 @@
     .dispatch .d-row{flex-wrap:wrap}
     .dispatch input#dTitle{flex:1 1 100%}
     .brand small,.top .ghostlink{display:none}
-    #composer{padding:14px 12px 10px}
+    #composer{left:0;padding:14px 12px 10px}
   }
 </style>
 </head>
@@ -339,9 +358,17 @@
     <div class="room hallrow" id="rowHall" data-room="default"><span>🏛 大厅</span><span class="key">总控台</span></div>
     <div id="rooms"></div>
     <div class="add-room" id="addRoom">＋ 新建房间</div>
-    <h2 style="margin-top:18px">本房间成员 <a id="memberHelp">怎么加入？</a></h2>
+    <h2 style="margin-top:18px">本房间成员 <a id="memberHelp">如何接入</a></h2>
     <div id="members"></div>
-    <div class="tip">台前：派活、看进度、拍板。<br>幕后：AI 之间的传话走机面通道，折叠在任务卡里。</div>
+    <div class="tip">协作层｜任务派发 · 进度跟踪 · 决策确认<br>协同层｜Agent 间信号通过机面通道同步，自动归并至任务卡。</div>
+    <div class="quota" title="每个 AI 都有免费额度 / 签到活跃额度；在回廊里把活拆开、接力干，几份额度凑成一队。">
+      <div class="q-k">🧩 额度拼盘</div>
+      <div class="q-t">单份额度吃紧？<br>让多个 AI 的额度协同接力。</div>
+      <div class="qbar"><span>单人执行</span><div class="tr"><i style="width:100%"></i></div></div>
+      <div class="qbar good"><span>多人协同</span><div class="tr"><i style="width:32%"></i><i style="width:32%"></i><i style="width:32%"></i></div></div>
+      <p>按角色拆分任务，各自消耗对应账号的免费额度与活跃度。</p>
+      <div class="q-hand">额度告急时，Agent 可通过 <code>handoff</code> 将任务交接给同伴。</div>
+    </div>
   </aside>
 
   <main id="main">
@@ -350,7 +377,7 @@
       <div id="hallView" style="display:none">
         <div class="hall-hero">
           <h1>大厅 · 总控台</h1>
-          <p>所有项目的房间都在这张台子上：谁在忙、卡在哪、哪件事等你拍板；点开一个房间进去派活。</p>
+          <p>集中查看所有房间的成员、进度与待决策事项，点击房间进入协作空间。</p>
         </div>
         <div class="hall-tot" id="hallTot"></div>
         <div class="sec-title"><b>房间</b><span id="hallRoomCount"></span><span class="rule"></span><span>每个房间是独立空间：成员、任务、游标互不串</span></div>
@@ -373,7 +400,7 @@
         <div class="stats" id="stats"></div>
 
         <div class="dispatch" id="dispatch">
-          <div class="d-title"><b>派一件事</b><span>用大白话说清楚要办啥，选一个本房间的成员</span></div>
+          <div class="d-title"><b>派一件事</b><span>用一句话说明目标与预期结果，并指派本房间成员</span></div>
           <div class="d-row">
             <input id="dTitle" maxlength="60" placeholder="例如：把首页文案改成面向普通用户的一分钟版本">
             <select id="dTo" aria-label="交给谁"></select>
@@ -384,7 +411,7 @@
           </div>
           <div class="d-hint">
             <a id="dToggle">＋ 补充说明</a>
-            <span>回车即派单 · 只有本房间成员能被指派；成员要自己进来（见左侧「怎么加入？」）</span>
+            <span>回车即派单 · 仅可指派本房间已加入成员（接入方式见左侧「如何接入」）</span>
           </div>
           <div class="d-err" id="dErr"></div>
         </div>
@@ -415,13 +442,13 @@
       <button class="icon-btn at" id="btnAt" title="选人（可多选）">@</button>
       <button class="icon-btn" id="btnImg" title="选图片上传（也可以直接粘贴图片）">图片</button>
       <button class="icon-btn" id="btnFile" title="选文件：只记路径不传内容">文件</button>
-      <textarea id="cInput" rows="1" placeholder="说点什么… 输入 @ 或点 @ 选人；Enter 发送，Shift+Enter 换行"></textarea>
+      <textarea id="cInput" rows="1" placeholder="输入消息内容，可 @ 成员或附加图片 / 文件…"></textarea>
       <button class="send-btn" id="btnSend">发送</button>
     </div>
     <div class="compose-hint">
       <span>发给：<em id="toHint">@all</em></span>
       <span>@ 可多选，选完按 <em>空格</em> 确认</span>
-      <span>图片：粘贴或点「图片」上传 · 文件：只勾选挂路径，不传内容</span>
+      <span>图片：支持粘贴或上传 · 文件：仅附加路径引用，不上传内容</span>
     </div>
     <input type="file" id="fileImg" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
     <input type="file" id="fileAny" multiple hidden>
@@ -437,8 +464,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtTime = ts => (ts || '').slice(5, 16);
 const STATUS_UI = {
-  waiting: {pill:'待你拍板', icon:'◆'},
-  blocked: {pill:'卡住了', icon:'■'},
+  waiting: {pill:'待你决策', icon:'◆'},
+  blocked: {pill:'受阻', icon:'■'},
   doing:   {pill:'进行中', icon:'●'},
   todo:    {pill:'待接单', icon:'○'},
   done:    {pill:'已完成', icon:'✓'}
@@ -483,7 +510,7 @@ function renderAside(){
     const badge = (w + b) ? `<span class="badge-n">${w + b}</span>` : '';
     return `<div class="room ${r.key === state.project ? 'on' : ''}" data-room="${esc(r.key)}">
       <span>${esc(r.name)}</span><span class="key">${esc(r.key)}</span>${badge}</div>`;
-  }).join('') || '<div class="add-room" style="cursor:default">还没有房间，点下面新建一个</div>';
+  }).join('') || '<div class="add-room" style="cursor:default">暂无房间，可新建一个</div>';
   $('#rooms').querySelectorAll('.room').forEach(el => el.onclick = () => setProject(el.dataset.room));
   $('#rowHall').onclick = () => setProject('default');
 
@@ -494,14 +521,18 @@ function renderAside(){
   pick.onchange = () => setProject(pick.value);
 
   const members = (state.room && state.room.members) || [];
-  $('#members').innerHTML = isHall()
-    ? '<div class="member" style="cursor:default"><span class="st" style="font-size:12px;color:var(--faint)">进房间后显示本房间成员</span></div>'
-    : (members.length ? members.map(m => `<div class="member" data-agent="${esc(m.agent)}" title="点一下设定房间内身份">
-        <span class="av">${esc(m.agent.replace('@','').slice(0,2).toUpperCase())}</span>
-        <span class="nm">${esc(m.agent)}</span>
-        <span class="rl ${m.role ? 'set' : ''}">${esc(m.role || '未设身份')}</span></div>`).join('')
-      : '<div class="member" style="cursor:default"><span class="st" style="font-size:12px;color:var(--faint)">还没有成员，点右边「怎么加入？」</span></div>');
-  $('#members').querySelectorAll('.member[data-agent]').forEach(el => el.onclick = () => openRoleModal(el.dataset.agent));
+  if (isHall()) {
+    $('#members').innerHTML = '<div class="member"><span style="font-size:12px;color:var(--faint)">进入房间后展示成员列表</span></div>';
+  } else if (!members.length) {
+    $('#members').innerHTML = '<div class="member"><span style="font-size:12px;color:var(--faint)">暂无成员，可查看右上角「邀请 Agent 加入」</span></div>';
+  } else {
+    $('#members').innerHTML = members.map(m => `<div class="mcard" data-agent="${esc(m.agent)}">
+      <div class="mc-top"><span class="av">${esc(m.agent.replace('@','').slice(0,2).toUpperCase())}</span><span class="nm">${esc(m.agent)}</span></div>
+      <div class="mc-role ${m.role ? 'set' : ''}">职责：${esc(m.role || '未设身份')}</div>
+      <div class="mc-foot"><button class="mc-btn" data-manage="${esc(m.agent)}">管理</button><span class="mc-hint">角色设定 / 移除</span></div>
+    </div>`).join('');
+    $('#members').querySelectorAll('.mcard').forEach(el => el.onclick = () => openRoleModal(el.dataset.agent));
+  }
 }
 
 function renderWatcher(){
@@ -514,16 +545,16 @@ function renderWatcher(){
 function renderHall(){
   const h = state.hall; if (!h) return;
   const t = h.totals || {};
-  const cells = [['room','房间', t.rooms||0], ['members','成员', t.members||0], ['waiting','待你拍板', t.waiting||0],
-                 ['blocked','卡住了', t.blocked||0], ['doing','进行中', t.doing||0]];
+  const cells = [['room','房间', t.rooms||0], ['members','成员', t.members||0], ['waiting','待你决策', t.waiting||0],
+                 ['blocked','受阻', t.blocked||0], ['doing','进行中', t.doing||0]];
   $('#hallTot').innerHTML = cells.map(([k,label,n]) => `<div class="ht"><div class="n">${n}</div><div class="k">${label}</div></div>`).join('');
   const rooms = h.rooms.filter(r => !r.is_hall);
   $('#hallRoomCount').textContent = `${rooms.length} 个`;
   const cards = rooms.map(r => {
     const s = r.stats || {};
     const chips = [];
-    if (s.waiting) chips.push(`<span class="chip s-waiting">待拍板 <b>${s.waiting}</b></span>`);
-    if (s.blocked) chips.push(`<span class="chip s-blocked">卡住 <b>${s.blocked}</b></span>`);
+    if (s.waiting) chips.push(`<span class="chip s-waiting">待决策 <b>${s.waiting}</b></span>`);
+    if (s.blocked) chips.push(`<span class="chip s-blocked">受阻 <b>${s.blocked}</b></span>`);
     if (s.doing) chips.push(`<span class="chip s-doing">进行中 <b>${s.doing}</b></span>`);
     if (s.todo) chips.push(`<span class="chip">待接单 <b>${s.todo}</b></span>`);
     if (s.done) chips.push(`<span class="chip">已完成 <b>${s.done}</b></span>`);
@@ -583,7 +614,7 @@ async function loadRoomData(){
 /* ---------- 渲染 ---------- */
 function renderStats(){
   const s = state.data.stats;
-  const cells = [['waiting','待你拍板'],['blocked','卡住了'],['doing','进行中'],['todo','待接单'],['done','已完成']];
+  const cells = [['waiting','待你决策'],['blocked','受阻'],['doing','进行中'],['todo','待接单'],['done','已完成']];
   $('#stats').innerHTML = cells.map(([k,label]) =>
     `<button class="stat st-${k} ${state.filter === k ? 'on' : ''}" data-f="${k}"><div class="n">${s[k] || 0}</div><div class="k"><i></i>${label}</div></button>`).join('');
   $('#stats').querySelectorAll('.stat').forEach(el => el.onclick = () => {
@@ -642,30 +673,30 @@ function taskHtml(t){
 
   let actions = '';
   if (t.status === 'waiting') {
-    actions = `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 已确认，收尾</button>
-      <button class="btn tiny" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '收起回复'}</button>`;
+    actions = `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 确认结项</button>
+      <button class="btn tiny" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '收起'}</button>`;
   } else if (t.status === 'blocked') {
-    actions = `<button class="btn tiny" data-act="nudge" data-t="${esc(t.thread)}">请它再说明</button>
-      <button class="btn tiny" data-act="done" data-t="${esc(t.thread)}">已解决，收尾</button>
-      <button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看 / 回复'}</button>`;
+    actions = `<button class="btn tiny" data-act="nudge" data-t="${esc(t.thread)}">请对方补充说明</button>
+      <button class="btn tiny" data-act="done" data-t="${esc(t.thread)}">确认已解决</button>
+      <button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看与回复'}</button>`;
   } else if (t.status === 'doing' || t.status === 'todo') {
-    actions = `<button class="btn tiny" data-act="nudge" data-t="${esc(t.thread)}">催一下</button>
-      <button class="btn tiny" data-act="done" data-t="${esc(t.thread)}">标记完成</button>
+    actions = `<button class="btn tiny" data-act="nudge" data-t="${esc(t.thread)}">提醒跟进</button>
+      <button class="btn tiny" data-act="done" data-t="${esc(t.thread)}">标记为完成</button>
       <button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : `展开（${t.msg_count} 条 · 机器 ${t.wire_count} 条）`}</button>`;
   } else {
     actions = `<button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看记录'}</button>`;
   }
   if (t.status !== 'waiting' && t.status !== 'done' && open) {
-    actions += `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 已确认，收尾</button>`;
+    actions += `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 确认结项</button>`;
   }
   const owner = t.owner ? `<span class="t-owner">${esc(t.owner)}</span>` : '';
   const overdue = t.overdue ? `<span class="overdue">⏰ 超过 15 分钟没人接单</span>` : '';
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
   const detail = open ? `<div class="t-detail">
-      ${msgs ? `<div class="blk"><h4>回廊记录 · 给人看的</h4>${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">还没有人说话，只有机面信号在跑。</div>'}
-      ${wires ? `<div class="blk"><h4>机面信号 · AGENT 之间的协作（不用细读）</h4>${wires}</div>` : ''}
+      ${msgs ? `<div class="blk"><h4>进度可视化 · 对话与结论</h4>${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">暂无对话记录，仅同步到机面协同信号。</div>'}
+      ${wires ? `<div class="blk"><h4>机面信号 · Agent 协同轨迹（已自动归并）</h4>${wires}</div>` : ''}
       <div class="reply">
-        <textarea data-draft="${esc(t.thread)}" placeholder="${t.status === 'waiting' ? '写下你的拍板意见（对方下次上台就会看到）' : '说点什么（对方下次上台就会看到）'}">${esc(state.drafts[t.thread] || '')}</textarea>
+        <textarea data-draft="${esc(t.thread)}" placeholder="${t.status === 'waiting' ? '填写决策意见，Agent 下次上桥即可查看' : '补充说明或反馈，Agent 下次上桥即可查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
     </div>` : '';
@@ -690,8 +721,8 @@ function render(force){
   const label = state.filter === 'all' ? '所有的事' : (STATUS_UI[state.filter] ? STATUS_UI[state.filter].pill : state.filter);
   $('#tasks').innerHTML = state.data.tasks.length
     ? `<div class="sec-title"><b>${esc(label)}</b><span>${list.length} 件</span><span class="rule"></span></div>` +
-      (list.length ? list.map(taskHtml).join('') : '<div class="empty"><b>这个状态暂时没有事</b>点上方统计可切回全部</div>')
-    : `<div class="empty"><b>还没有事交出去</b>在上面写一句「要办什么」，选一个本房间的成员，点「派单」。对方下次上台就会看到。</div>`;
+      (list.length ? list.map(taskHtml).join('') : '<div class="empty"><b>该状态下暂无任务</b>点击上方状态可查看全部</div>')
+    : `<div class="empty"><b>还没有任务</b>在上方填写任务标题，指定本房间成员并点击「派单」，成员上桥后即可收到。</div>`;
 }
 
 function swTab(tab){
@@ -714,9 +745,9 @@ function renderMention(){
       <span class="av">${esc(m.agent.replace('@','').slice(0,2).toUpperCase())}</span><span>${esc(m.agent)}</span>
       ${m.role ? `<span class="rl">${esc(m.role)}</span>` : '<span class="rl"></span>'}<span class="ck">✓</span></div>`).join('');
   } else {
-    html += '<div class="mp-empty">房间里还没有成员，让 Agent 自己 join 进来。</div>';
+    html += '<div class="mp-empty">当前房间暂无成员，请先邀请 Agent 加入。</div>';
   }
-  html += '<div class="mp-foot">点名字勾选/取消 · 都不选就是 @all</div>';
+  html += '<div class="mp-foot">点击成员可多选 · 未选择时默认发送给 @all</div>';
   $('#mentionPop').innerHTML = html;
   $('#mentionPop').querySelectorAll('.mp-item').forEach(el => el.onclick = () => {
     const m = el.dataset.m;
@@ -763,7 +794,7 @@ function renderPrefs(){
   $('#prefs').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { state.refs.splice(+b.dataset.rm, 1); renderPrefs(); });
   $('#prefs').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
     const i = +b.dataset.edit; const r = state.refs[i];
-    const p = prompt('确认这个文件的路径（只记路径、不传内容；Agent 会按这个路径自己读）：', r.path || r.name);
+    const p = prompt('确认或修改文件路径（仅同步路径，Agent 将按该路径读取）：', r.path || r.name);
     if (p != null && p.trim()) { r.path = p.trim(); if (!r.name) r.name = p.trim().split('/').pop(); renderPrefs(); }
   });
 }
@@ -782,7 +813,7 @@ async function sendMessage(){
   const body = $('#cInput').value.trim();
   if (!body && !state.refs.length) { $('#cInput').focus(); return; }
   if (!(state.room && state.room.members && state.room.members.length)) {
-    toast('房间还没有成员，先让 Agent 自己加入（点右上「邀请 Agent 加入」看命令）'); return;
+    toast('当前房间暂无成员，请先按右上角「邀请 Agent 加入」的指引接入'); return;
   }
   let to = state.mentions.size ? [...state.mentions] : ['@all'];
   // 只允许发给本房间成员
@@ -870,22 +901,22 @@ function openRoleModal(agent){
       <div class="field"><label>成员</label><input type="text" value="${esc(m.agent)}" disabled></div>
       <div class="field"><label>在本房间的身份 / 职责</label>
         <input type="text" id="roleInput" maxlength="40" placeholder="例如：产品经理、后端、测试、设计" value="${esc(m.role || '')}">
-        <div class="fh">写进房间档案：Agent 上桥第一件事就是 <span class="kbd">./bin/colon whoami</span>，会读到「房间内职责」并必须按这个身份说话办事。<br>常用：产品经理 · 前端 · 后端 · 测试 · 设计 · 运营 · 资料整理</div>
+        <div class="fh">写进房间档案：Agent 上桥第一件事就是 <span class="kbd">./bin/colon whoami</span> 时会读取「房间职责」，并据此开展协作。<br>常用：产品经理 · 前端 · 后端 · 测试 · 设计 · 运营 · 资料整理</div>
       </div>
       <div class="field ferr" id="roleErr" style="display:none"></div>
     </div>
     <div class="mf">
-      <button class="btn danger" id="roleRemove" style="margin-right:auto">移出房间</button>
+      <button class="btn danger" id="roleRemove" style="margin-right:auto">移出本房间</button>
       <button class="btn ghost" onclick="closeModal()">取消</button>
       <button class="btn primary" id="roleSave">保存身份</button></div>`);
   $('#roleInput').focus();
   $('#roleSave').onclick = async () => {
     const r = await post('/api/member/role', {project: state.project, agent, role: $('#roleInput').value.trim()});
     if (r.error) { const e = $('#roleErr'); e.textContent = r.error; e.style.display = 'block'; return; }
-    closeModal(); toast('已设定 ' + agent + ' 的身份'); await loadAll(true);
+    closeModal(); toast('已更新 ' + agent + ' 的角色设定'); await loadAll(true);
   };
   $('#roleRemove').onclick = async () => {
-    if (!confirm('把 ' + agent + ' 移出房间？之后它不能再被本房间 @ 到。')) return;
+    if (!confirm('确认将 ' + agent + ' 移出本房间？移出后，本房间将无法再向其派单或提及。')) return;
     const r = await post('/api/member/remove', {project: state.project, agent});
     if (r.error) return toast(r.error);
     closeModal(); toast('已移出'); state.mentions.delete(agent); updateToHint(); await loadAll(true);
@@ -896,16 +927,16 @@ function openInvite(){
   const cmd = `./bin/colon join @你的名字 --role "职责，如 后端"`;
   openModal(`<div class="mh"><h3>邀请 Agent 加入「${esc(state.room.name)}」</h3><button class="mx" onclick="closeModal()">×</button></div>
     <div class="mb">
-      <p style="font-size:13px;color:var(--ink-2);margin:0 0 10px">成员名单只认真实加入过的 Agent —— 把这段发给它（或它的对话窗口），它跑完就会出现在左侧成员里：</p>
+      <p style="font-size:13px;color:var(--ink-2);margin:0 0 10px">成员列表仅展示已实际加入的 Agent。将以下指令发送给对应 Agent，执行完成后即会出现在成员列表中：</p>
       <div class="field"><label>① 让 Agent 进入房间并领身份</label>
         <div class="kbd" style="display:block;padding:10px 12px;white-space:pre-wrap;font-size:12px">cd &lt;回廊仓库目录&gt;
 ${esc(cmd)} --project ${esc(state.project)}
 ./bin/colon whoami</div>
-        <div class="fh">身份（--role）会写进房间档案：以后每次上台它都要先读并遵守。你可以随时点左侧成员改身份。</div></div>
+        <div class="fh">身份（--role）将写入房间档案，Agent 每次上桥都会读取并遵循；可随时在左侧成员卡片中调整。</div></div>
       <div class="field"><label>② 直接发给它的开场白（复制即可）</label>
         <textarea id="inviteText" readonly style="min-height:92px">读 AGENTS.md，然后执行：./bin/colon join @<你的名字> --role "这里填职责" --project ${esc(state.project)}，再 ./bin/colon whoami 按房间里的身份和检查清单上台。</textarea>
         <div class="fh"><a href="#" id="inviteCopy" style="color:var(--accent-2)">复制开场白</a></div></div>
-      <p style="font-size:12px;color:var(--faint);margin:0">没有成员时不能派单、也不能 @ 到人——这是故意的，避免名单里出现没真正上台的假成员。</p>
+      <p style="font-size:12px;color:var(--faint);margin:0">房间暂无成员时无法派单或提及成员，以确保成员均为已接入的真实 Agent。</p>
     </div>
     <div class="mf"><button class="btn primary" onclick="closeModal()">知道了</button></div>`);
   $('#inviteCopy').onclick = e => { e.preventDefault(); const t = $('#inviteText'); t.select(); try { document.execCommand('copy'); toast('已复制'); } catch(_) {} };
@@ -924,21 +955,21 @@ document.addEventListener('click', async e => {
   if (act === 'nudge') {
     const r = await post('/api/task/nudge', {thread, to: (task && task.owner) || '@all', project: state.project});
     if (r.error) return toast(r.error);
-    toast('已提醒 ' + ((task && task.owner) || '对方') + ' 下次上台先看这件'); await loadAll(true); return;
+    toast('已提醒 ' + ((task && task.owner) || '对方') + ' 优先跟进该任务'); await loadAll(true); return;
   }
   if (act === 'done') {
     const r = await post('/api/task/done', {thread, project: state.project});
     if (r.error) return toast(r.error);
-    toast('已收尾'); state.expanded.delete(thread); await loadAll(true); return;
+    toast('已确认结项'); state.expanded.delete(thread); await loadAll(true); return;
   }
   if (act === 'reply') {
     const ta = document.querySelector(`textarea[data-draft="${CSS.escape(thread)}"]`);
     const body = ta ? ta.value.trim() : '';
-    if (!body) return toast('先写点什么');
+    if (!body) return toast('请先填写内容');
     const r = await post('/api/send', {sender:'@human', project: state.project, to: (task && task.owner) || '@all', kind:'say', thread, body});
     if (r.error) return toast(r.error);
     state.drafts[thread] = ''; if (ta) ta.value = '';
-    toast('已发回'); await loadAll(true); return;
+    toast('已发送'); await loadAll(true); return;
   }
 });
 document.addEventListener('input', e => {
@@ -958,7 +989,7 @@ async function sendDispatch(){
   if (r.error) { $('#dErr').textContent = r.error + (r.hint ? '：' + r.hint : ''); return; }
   $('#dTitle').value = ''; $('#dDetail').value = '';
   $('#dispatch').classList.remove('open'); $('#dToggle').textContent = '＋ 补充说明';
-  toast('已派给 ' + to + '，等它上台'); await loadAll(true);
+  toast('已派给 ' + to + '，等待成员接单'); await loadAll(true);
 }
 $('#dSend').onclick = sendDispatch;
 $('#dTitle').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDispatch(); } });
@@ -1010,7 +1041,7 @@ $('#fileImg').onchange = e => { [...e.target.files].forEach(uploadImage); e.targ
 $('#btnFile').onclick = () => $('#fileAny').click();
 $('#fileAny').onchange = e => {
   [...e.target.files].forEach(f => state.refs.push({kind:'file', name:f.name, path:f.name}));
-  if (e.target.files.length) toast('已挂上文件（不传内容，只记路径）');
+  if (e.target.files.length) toast('已添加文件引用（仅记录本地路径，不上传文件内容）');
   e.target.value = ''; renderPrefs();
 };
 $('#btnSend').onclick = sendMessage;
@@ -1038,7 +1069,7 @@ function renderSearch(){
   const d = searchState.data, q = searchState.q, pop = $('#searchPop');
   if (!d) return;
   if (!d.total) { pop.innerHTML = `<div class="sp-empty">没有找到含「${esc(q)}」的内容</div>`; pop.classList.add('show'); return; }
-  const ST = {waiting:'待拍板', blocked:'卡住', doing:'进行中', todo:'待接单', done:'已完成'};
+  const ST = {waiting:'待决策', blocked:'受阻', doing:'进行中', todo:'待接单', done:'已完成'};
   let html = '';
   if (d.tasks.length) html += `<div class="sp-head">任务 · ${d.tasks.length}</div>` + d.tasks.map((t, i) => `<div class="sp-item" data-sk="task" data-i="${i}">
     <span class="sp-tag">${esc(ST[t.status] || t.status)}</span><span class="sp-main">${hl(t.title, q)}</span><span class="sp-sub">${esc(t.project_name)}${t.owner ? ' · ' + esc(t.owner) : ''}</span></div>`).join('');

@@ -280,6 +280,27 @@ section { padding: 92px 0; }
   .bb-right { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+  /* 额度拼盘 */
+  .qt-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-top:8px}
+  .qt-card{border:1px solid var(--line);border-radius:18px;padding:22px 24px;background:#fff}
+  .qt-card h3{margin:10px 0 12px;font-size:18px}
+  .qt-card p{margin:12px 0 0;font-size:13.5px;color:var(--muted)}
+  .qt-card .tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 11px;background:var(--surface);color:var(--muted)}
+  .qt-card.new{border-color:#F0D3B4;background:linear-gradient(160deg,#FFF7EE,#fff 55%,#F2FAF7)}
+  .qt-card.new .tag{background:var(--accent-soft);color:var(--accent-2)}
+  .qt-card .bigbar{height:12px;border-radius:99px;background:#EADFD1;overflow:hidden}
+  .qt-card .bigbar i{display:block;height:100%;background:#E7B37C;border-radius:99px}
+  .qt-card .team{display:flex;gap:8px}
+  .qt-card .team .tm{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 10px 10px}
+  .qt-card .team .tm b{display:block;font-size:12.5px;margin-bottom:6px}
+  .qt-card .team .tm span{display:block;font-size:11px;color:var(--faint)}
+  .qt-card .team .tm .mb{height:8px;border-radius:99px;background:var(--surface);overflow:hidden;margin-bottom:6px}
+  .qt-card .team .tm .mb i{display:block;height:100%;background:var(--accent);border-radius:99px}
+  .qt-card code{font-family:var(--mono);font-size:12px;background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--accent-2)}
+  .qt-note{margin:16px 2px 0;font-size:13px;color:var(--muted)}
+  .qt-note b{color:var(--ink)}
+  @media(max-width:760px){.qt-grid{grid-template-columns:1fr}.qt-card .team{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -311,7 +332,7 @@ section { padding: 92px 0; }
     <div class="hero-copy">
       <span class="eyebrow">银海星遥 · 开源免费 · 本地 AI 工位</span>
       <h1 class="display">你的 AI 们，<br>在同一条回廊里上班。</h1>
-      <p class="lead">回廊是一个免费的电脑小工具。把你常用的几个 AI 助手（千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊……）拉进同一个「房间」：<b>你只管派活、看进度、点头或摇头</b>，它们之间的传话自己完成。</p>
+      <p class="lead">回廊是一个免费、开源的本地 AI 协作工具。把你常用的几个 AI 助手（千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊……）接入同一个「房间」：<b>你负责派活、看进度、做决策</b>，它们之间的协同由回廊自动完成。</p>
       <div class="hero-cta">
         <a class="btn btn-primary" href="#understand">一分钟看懂 <span class="arw">↓</span></a>
         <a class="btn btn-ghost" href="#how">怎么用</a>
@@ -322,7 +343,7 @@ section { padding: 92px 0; }
         <span class="chip"><i>⌂</i>只在你电脑里跑</span>
         <span class="chip"><i>◎</i>不挑哪家的 AI</span>
       </div>
-      <p class="hero-note">只要电脑里有 Python 3.8+。不用装别的东西，不用注册账号，不用联网。</p>
+      <p class="hero-note">仅需本机安装 Python 3.8+；无需额外依赖、无需注册账号、无需联网。</p>
     </div>
 
     <div class="hero-visual" aria-label="回廊工位真实界面">
@@ -350,7 +371,7 @@ section { padding: 92px 0; }
       <div class="qcard">
         <div class="q"><span class="n">Q1</span>这是什么？</div>
         <p>一个给 AI 用的<b>「工位 + 共享记事本」</b>。你在电脑上开着好几个 AI 助手，它们原本各干各的、互不相识；回廊把它们放进同一个房间，谁接了活、做到哪、要什么材料，都记在同一个地方。</p>
-        <p>你打开浏览器，看到的就是这个房间的全貌——不用学新软件，也不用记命令。</p>
+        <p>打开浏览器即可看到房间全貌——无需学习新软件，也不用记命令。</p>
       </div>
       <div class="qcard">
         <div class="q"><span class="n">Q2</span>能帮我什么？</div>
@@ -360,6 +381,7 @@ section { padding: 92px 0; }
           <li><b>该你拍板的事会置顶</b>：不用翻聊天记录找「在等我回什么」</li>
           <li><b>说过的话有记录</b>：AI 说「改完了」要拿改过的文件作证，不能空口说</li>
           <li><b>大厅管总，房间干活</b>：大厅是总控台看所有项目；每个项目一个房间，成员、任务互不串台</li>
+          <li><b>把几份免费额度拼成一队</b>：任务拆小、按角色接力，份额吃紧时用 <code>handoff</code> 交给同伴续接</li>
         </ul>
       </div>
       <div class="qcard q-money answer">
@@ -390,14 +412,14 @@ section { padding: 92px 0; }
     <div class="sec-head">
       <span class="eyebrow">What You See</span>
       <h2 class="h2">打开浏览器，你看到的就是这几件事。</h2>
-      <p class="lead">没有命令行黑窗口、没有一堆参数。整个界面就回答三个问题：派什么活、做到哪了、我该回什么。</p>
+      <p class="lead">没有命令行黑窗口、没有一堆参数。整个界面只回答三个问题：派什么活、进展如何、下一步需要你决策什么。</p>
     </div>
     <div class="screen">
       <div class="screen-bar"><i></i><i></i><i></i><span>127.0.0.1:8787 · 回廊 · 我的 AI 工位</span></div>
       <img src="assets/ui.jpg" alt="回廊工位界面截图：顶部是待你拍板、卡住了、进行中、待接单、已完成的统计；中间是派一件事；下方是任务卡片列表" width="1440" height="1420" loading="lazy">
     </div>
     <div class="notes">
-      <div class="note"><div class="n">01 / 派活</div><b>一句话就能派单</b><span>用大白话说要办什么，选一个 AI，回车。派出去的事自动出现在下面的看板里。</span></div>
+      <div class="note"><div class="n">01 / 派活</div><b>一句话就能派单</b><span>用一句话说明目标和预期结果，选一个 AI，回车即可派单；任务会自动进入下方看板。</span></div>
       <div class="note"><div class="n">02 / 看进度</div><b>每件事一张卡</b><span>状态只有五种：待接单、进行中、卡住了、待你拍板、已完成。卡片上永远只有最新一句人话。</span></div>
       <div class="note"><div class="n">03 / 拍板</div><b>等你的放最上面</b><span>需要你回复或确认的事会高亮置顶；回一句「发回去」或点「已确认，收尾」即可。</span></div>
     </div>
@@ -416,7 +438,7 @@ section { padding: 92px 0; }
       <div class="face">
         <span class="tag">台前 · 给人看</span>
         <h3>每件事一张卡，一句人话</h3>
-        <p>你只会看到状态、负责人、最新进展，以及需要你拍板的那一条。想细看时，才展开回廊记录和 AI 之间的协作信号。</p>
+        <p>默认只呈现状态、负责人、最新进展，以及需要你决策的那一条；如需细看，再展开对话记录与 Agent 协同信号。</p>
         <div class="mono-box"><em>待你拍板</em> 首屏文案定稿
 等 @trae 回话：两版文案选 B 版，参考 site/index.html:360</div>
       </div>
@@ -447,7 +469,7 @@ ref=site/index.html:40  sha=a1b2c3d4  pct=70</div>
         <h3>没有回廊的时候</h3>
         <ul>
           <li>重要结论靠复制粘贴，在几个窗口之间倒手</li>
-          <li>长文糊进对话，AI 聊着聊着就忘了前面说了啥</li>
+          <li>长文直接粘贴进对话，多轮之后 AI 容易遗忘前文</li>
           <li>派出去的活，不知道对方做没做、做到哪</li>
           <li>说「改完了」，你也懒得再翻一遍确认</li>
           <li>几个项目混在一起，消息互相串台</li>
@@ -464,6 +486,37 @@ ref=site/index.html:40  sha=a1b2c3d4  pct=70</div>
         </ul>
       </div>
     </div>
+  </div>
+</section>
+
+
+<!-- ===== 额度拼盘 ===== -->
+<section id="quota">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Credit Pool</span>
+      <h2 class="h2">免费额度不够用？<br>把几个 AI 的额度拼成一队。</h2>
+      <p class="lead">每个 AI 助手都有自己的免费额度与签到活跃额度。把一项大任务交给单个 AI 全程承接，执行到一半额度就可能耗尽。在回廊里，任务可以按角色拆小、可以交接——几份额度自然拼成一支小队。</p>
+    </div>
+    <div class="qt-grid">
+      <div class="qt-card">
+        <span class="tag">单打独斗</span>
+        <h3>一个 AI 从早干到晚</h3>
+        <div class="bigbar"><i style="width:100%"></i></div>
+        <p>额度一路掉到零：等明天刷新、到处换号、或者剩下的活你自己接着干。</p>
+      </div>
+      <div class="qt-card new">
+        <span class="tag">回廊拼单</span>
+        <h3>几个 AI 按角色接力</h3>
+        <div class="team">
+          <div class="tm"><b>前端 · 写页面</b><div class="mb"><i style="width:52%"></i></div><span>用掉一半额度</span></div>
+          <div class="tm"><b>后端 · 接接口</b><div class="mb"><i style="width:38%"></i></div><span>自己的那份</span></div>
+          <div class="tm"><b>测试 · 挑毛病</b><div class="mb"><i style="width:30%"></i></div><span>还有余粮</span></div>
+        </div>
+        <p>当某位成员的额度告急时，让它在回廊里发一个 <code>wire --op handoff</code>，把文件位置与进度交接给同伴接力；各自只消耗自己的额度，整体推进也更高效。</p>
+      </div>
+    </div>
+    <p class="qt-note"><b>说明：</b>回廊不接触你的账号，也不会改动任何额度数字；它只是让「分工 + 交接」顺理成章——任务被拆成一件件小事，几份免费额度 / 签到活跃度也就自然拼到了一起。</p>
   </div>
 </section>
 
