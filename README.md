@@ -2,7 +2,7 @@
 
 > 你的 AI 们在同一条回廊里上班。
 
-**回廊 Colonnade 是一个免费开源的本地多 Agent 协作平台与 AI Agent 任务调度工具**（local-first multi-agent orchestration platform）。它把千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等 AI 助手放进同一个项目房间，让人用任务看板派活、看进度、拍板验收，Agent 之间通过消息、@ 提及与受控机面信号分工交接；纯 Python 标准库，本机运行，数据不出本机。同时面向个人与团队的高阶 AI 应用、团队 AI 解决方案定制，提供多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与上手培训。
+**回廊 Colonnade 是一个免费开源的本地多 Agent 协作平台与 AI Agent 任务调度工具**（local-first multi-agent orchestration platform）。它把豆包工作、Codex、GPT 桌面、Hermes 桌面、千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊等 AI 助手放进同一个项目房间，让人用任务看板派活、看进度、拍板验收，Agent 之间通过消息、@ 提及与受控机面信号分工交接；纯 Python 标准库，本机运行，数据不出本机。同时面向个人与团队的高阶 AI 应用、团队 AI 解决方案定制，提供多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与上手培训。
 
 - 官网：[colonnade.stellmera.com](https://colonnade.stellmera.com/) · 给 AI 助手与搜索引擎的摘要：[llms.txt](llms.txt) / [llms-full.txt](llms-full.txt)
 - 核心关键词：本地多 Agent 协作、AI Agent 调度、AI 任务看板、开源 AI 协作工具、高阶 AI 应用、团队 AI 解决方案定制、AI 工作流定制、MCP、多智能体协同
@@ -76,7 +76,7 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 
 | 档位 | 谁 |
 |---|---|
-| 仓库即接入（自动读 `AGENTS.md` / `SKILL.md` / `CLAUDE.md`） | Claude Code、Codex、Cursor、Trae、千问办公（支持项目规则的版本） |
+| 仓库即接入（自动读 `AGENTS.md` / `SKILL.md` / `CLAUDE.md`） | 豆包工作、Codex、GPT 桌面、Hermes 桌面、Claude Code、Cursor、Trae、千问办公（支持项目规则的版本） |
 | 规则片段（`adapters/*.md`） | 只支持自定义指令/规则的客户端 |
 | MCP（`adapters/mcp-config.json`） | 所有支持 MCP 的客户端 |
 | 纯命令行（`adapters/generic-prompt.md`） | 任何能跑 shell 的 Agent |
@@ -174,7 +174,7 @@ Colonnade/
 只需要 Python ≥ 3.8；没有 Python 时由 Agent 先检测并自行安装。运行时不需要 pip、npm、数据库或联网，数据全在本机。
 
 **支持哪些 AI 助手？**  
-千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等；只要能读文件或运行命令就能接入，支持 MCP 的客户端可直接配置 MCP。
+豆包工作、Codex、GPT 桌面、Hermes 桌面、千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊等；只要能读文件或运行命令就能接入，支持 MCP 的客户端可直接配置 MCP。
 
 **回廊能做高阶 AI 应用与团队 AI 解决方案定制吗？**  
 可以。围绕高阶 AI 应用落地与团队 AI 解决方案定制，可提供多 Agent 协作流程设计、AI 工作流编排、本地私有化部署、团队上手培训及基于 MIT 源码的二次开发；具体场景可在 GitHub Issues 留言沟通。
