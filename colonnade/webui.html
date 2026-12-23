@@ -82,6 +82,15 @@
   .room.hallrow{color:var(--ink);font-weight:600;border:1px solid var(--line);background:#fff;margin-bottom:8px}
   .room.hallrow.on{background:var(--ink-deep);color:#fff;border-color:var(--ink-deep)}
   .room.hallrow .key{color:inherit;opacity:.55}
+  .room.archived{color:var(--muted);font-weight:500}
+  .room.archived.on{background:var(--surface-2);color:var(--ink)}
+  .room.archived .key{color:var(--sand-ink)}
+  .arch-banner{display:none;margin:0 0 14px;padding:11px 14px;border-radius:12px;border:1px solid #EAD7C0;background:#FFF9EF;color:var(--ink-2);font-size:12.5px;line-height:1.65}
+  .arch-banner b{color:var(--sand-ink)}
+  body.archived-room #composer,body.archived-room #wakeHint,body.archived-room #watcherTop{display:none!important}
+  body.archived-room .mreply,body.archived-room .m .rmbox{display:none!important}
+  body.archived-room [data-act="reply"],body.archived-room [data-act="nudge"],body.archived-room [data-act="done"],body.archived-room [data-act="reopen"]{display:none!important}
+  body.archived-room .task-drag,body.archived-room .t-prio{pointer-events:none;opacity:.55}
   .room .key{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-left:auto}
   .room .badge-n{font-family:var(--mono);font-size:10.5px;background:var(--sand);color:#fff;border-radius:999px;padding:0 6px;min-width:18px;text-align:center;line-height:17px}
   .add-room{margin:6px 8px 0;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
@@ -485,6 +494,8 @@
       <div class="room hallrow" id="rowHall" data-room="default"><span>🏛 大厅 · 总控台</span></div>
       <div class="sec-label" style="margin-top:12px">房间 <a id="addRoom">＋ 新建</a></div>
       <div id="rooms"></div>
+      <div class="sec-label" id="archivedLabel" style="margin-top:14px;display:none">已关闭（归档）</div>
+      <div id="archivedRooms" style="display:none"></div>
     </div>
     <div class="asec">
       <div class="sec-label">本房间成员 <a id="memberHelp">如何接入</a></div>
@@ -525,12 +536,16 @@
           <div class="h-acts">
             <button class="btn ghost" id="btnRoomEdit">房间设置</button>
             <button class="btn ghost" id="btnCopyInvite">邀请 Agent 加入</button>
+            <button class="btn ghost" id="btnExportRoom" title="导出纯文字 Markdown（不含图片与附件）">导出记录</button>
+            <button class="btn primary" id="btnRestoreRoom" style="display:none">恢复房间</button>
+            <button class="btn danger" id="btnDeleteRoom" style="display:none">永久删除</button>
           </div>
         </div>
 
         <div class="stats" id="stats"></div>
 
         <div class="wakehint" id="wakeHint"></div>
+        <div class="arch-banner" id="archBanner"></div>
 
         <div class="tabs">
           <button data-tab="tasks" class="on" id="tabTasks">任务看板 <span class="cnt" id="cntTasks"></span></button>
@@ -671,18 +686,28 @@ function renderAside(){
   const rooms = (state.hall && state.hall.rooms) || [];
   $('#rowHall').classList.toggle('on', isHall());
   const list = rooms.filter(r => !r.is_hall);
-  $('#rooms').innerHTML = list.map(r => {
+  const active = list.filter(r => !r.archived);
+  const archived = list.filter(r => r.archived);
+  $('#rooms').innerHTML = active.map(r => {
     const w = (r.stats.waiting || 0), b = (r.stats.blocked || 0);
     const badge = (w + b) ? `<span class="badge-n">${w + b}</span>` : '';
     return `<div class="room ${r.key === state.project ? 'on' : ''}" data-room="${esc(r.key)}">
       <span>${esc(r.name)}</span><span class="key">${esc(r.key)}</span>${badge}</div>`;
   }).join('') || '<div class="add-room" style="cursor:default">暂无房间，可新建一个</div>';
   $('#rooms').querySelectorAll('.room').forEach(el => el.onclick = () => setProject(el.dataset.room));
+  const al = $('#archivedLabel'), ar = $('#archivedRooms');
+  if (al && ar) {
+    al.style.display = archived.length ? '' : 'none';
+    ar.style.display = archived.length ? '' : 'none';
+    ar.innerHTML = archived.map(r => `<div class="room archived ${r.key === state.project ? 'on' : ''}" data-room="${esc(r.key)}" title="已关闭（归档）· 只读保留，可恢复或永久删除">
+      <span>🔒 ${esc(r.name)}</span><span class="key">归档</span></div>`).join('');
+    ar.querySelectorAll('.room').forEach(el => el.onclick = () => setProject(el.dataset.room));
+  }
   $('#rowHall').onclick = () => setProject('default');
 
   const pick = $('#roomPick');
   pick.innerHTML = `<option value="default">🏛 大厅 · 总控台</option>` +
-    list.map(r => `<option value="${esc(r.key)}">${esc(r.name)} · ${esc(r.key)}</option>`).join('');
+    list.map(r => `<option value="${esc(r.key)}">${esc(r.name)} · ${esc(r.key)}${r.archived ? '（已关闭）' : ''}</option>`).join('');
   pick.value = isHall() ? 'default' : state.project;
   pick.onchange = () => setProject(pick.value);
 
@@ -707,11 +732,13 @@ function renderAside(){
 }
 
 function renderWatcher(){
-  const on = !!(state.room && state.room.watcher && !isHall());
+  const arch = !!(state.room && state.room.archived);
+  const on = !!(state.room && state.room.watcher && !isHall() && !arch);
   $('#watcherTop').classList.toggle('on', on);
   $('#watcherTop').querySelector('.wsw-t').textContent = on ? 'watcher 开' : 'watcher 关';
-  $('#watcherTop').style.display = isHall() ? 'none' : '';
-  renderWakeHint();
+  $('#watcherTop').style.display = (isHall() || arch) ? 'none' : '';
+  const wh = $('#wakeHint'); if (wh) wh.style.display = arch ? 'none' : '';
+  if (!arch) renderWakeHint();
 }
 function renderWakeHint(){
   const el = $('#wakeHint'); if (!el) return;
@@ -729,8 +756,10 @@ function renderHall(){
                  ['review','待验收', t.review||0], ['blocked','受阻', t.blocked||0], ['doing','进行中', t.doing||0]];
   $('#hallTot').innerHTML = cells.map(([k,label,n]) => `<div class="ht"><div class="n">${n}</div><div class="k">${label}</div></div>`).join('');
   const rooms = h.rooms.filter(r => !r.is_hall);
-  $('#hallRoomCount').textContent = `${rooms.length} 个`;
-  const cards = rooms.map(r => {
+  const activeRooms = rooms.filter(r => !r.archived);
+  const archivedRooms = rooms.filter(r => r.archived);
+  $('#hallRoomCount').textContent = `${activeRooms.length} 个`;
+  const cards = activeRooms.map(r => {
     const s = r.stats || {};
     const chips = [];
     if (s.waiting) chips.push(`<span class="chip s-waiting">待决策 <b>${s.waiting}</b></span>`);
@@ -750,7 +779,14 @@ function renderHall(){
         <button class="btn tiny done" data-hact="open" data-key="${esc(r.key)}">进入房间 →</button></div>
     </div>`;
   }).join('');
-  $('#hallRooms').innerHTML = cards + `<div class="hcard new" id="hallNewRoom"><div><b>＋ 新建房间</b>填名称和 key（key 可留空自动生成）<br>一个项目一个房间，各自独立</div></div>`;
+  const archCards = archivedRooms.map(r => `<div class="hcard" style="opacity:.86" data-key="${esc(r.key)}">
+      <div class="hc-top"><h3>🔒 ${esc(r.name)}</h3><span class="kbd">${esc(r.key)}</span><span class="chip w off">已关闭 · 只读</span></div>
+      <div class="hc-about">${r.about ? esc(r.about) : '<span style="color:var(--faint)">还没写简介</span>'}</div>
+      <div class="hc-foot"><span>归档于 ${esc(fmtTime(r.archived_at))} · 共 ${r.total || 0} 条</span>
+        <button class="btn tiny done" data-hact="open" data-key="${esc(r.key)}">只读查看 →</button></div>
+    </div>`).join('');
+  const archBlock = archivedRooms.length ? `<div class="sec-title" style="grid-column:1/-1;margin-top:12px"><b>已关闭（归档）</b><span>${archivedRooms.length} 个</span><span class="rule"></span><span>只读保留，可恢复或永久删除</span></div>${archCards}` : '';
+  $('#hallRooms').innerHTML = cards + `<div class="hcard new" id="hallNewRoom"><div><b>＋ 新建房间</b>填名称和 key（key 可留空自动生成）<br>一个项目一个房间，各自独立</div></div>` + archBlock;
   $('#hallRooms').querySelectorAll('[data-hact]').forEach(el => el.onclick = e => {
     e.stopPropagation();
     if (el.dataset.hact === 'open') return setProject(el.dataset.key);
@@ -762,7 +798,9 @@ function renderHall(){
 
 function renderRoomHeader(){
   const r = state.room; if (!r) return;
-  $('#roomTitle').innerHTML = `${esc(r.name)} <span class="kbd">${esc(r.key)}</span>`;
+  const arch = !!r.archived;
+  document.body.classList.toggle('archived-room', arch);
+  $('#roomTitle').innerHTML = `${esc(r.name)} <span class="kbd">${esc(r.key)}</span>${arch ? ' <span class="chip w off">已关闭 · 只读</span>' : ''}`;
   const bits = [];
   if (r.root) bits.push('📁 ' + r.root);
   bits.push(`成员 ${(r.members || []).length}`);
@@ -770,6 +808,16 @@ function renderRoomHeader(){
   if (r.about) bits.unshift(r.about);
   $('#roomSub').textContent = bits.join(' · ');
   $('#memberHelp').title = '点击查看给目标 Agent 的接入提示词';
+  $('#btnRoomEdit').style.display = arch ? 'none' : '';
+  $('#btnCopyInvite').style.display = arch ? 'none' : '';
+  $('#btnRestoreRoom').style.display = arch ? '' : 'none';
+  $('#btnDeleteRoom').style.display = arch ? '' : 'none';
+  $('#btnNewTask').style.display = arch ? 'none' : '';
+  const bn = $('#archBanner');
+  if (bn) {
+    bn.style.display = arch ? 'block' : 'none';
+    if (arch) bn.innerHTML = `<b>🔒 本房间已关闭（归档）· 只读</b> —— 归档于 ${esc(fmtTime(r.archived_at))}${r.archived_by ? '（' + esc(r.archived_by) + '）' : ''}。Agent 已停读停写，历史记录与任务仍可查看；可通过右上角「导出记录 / 恢复房间 / 永久删除」操作。`;
+  }
 }
 
 /* ---------- 数据 ---------- */
@@ -995,7 +1043,7 @@ function render(force){
   if (!state.data) return;
   const sig = JSON.stringify([state.data.stats, state.sortMode, state.filter,
                               state.data.tasks.map(t => [t.thread, t.status, t.latest_ts, t.msg_count, t.wire_count, t.task_id, t.priority, t.rank, t.version]),
-                              state.room && state.room.watcher, (state.room && state.room.members || []).map(m => [m.agent, m.role])]);
+                              state.room && state.room.watcher, state.room && state.room.archived, (state.room && state.room.members || []).map(m => [m.agent, m.role])]);
   const typing = document.activeElement && ['TEXTAREA','INPUT'].includes(document.activeElement.tagName);
   if (!force && sig === state.sig && typing) { renderStats(); renderSortUi(); return; }
   if (!force && sig === state.sig) { renderStats(); renderSortUi(); renderMsgs(); return; }
@@ -1226,6 +1274,63 @@ function slugifyKey(s){
   return String(s || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\u4e00-\u9fa5\-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
 }
 
+/* ---------- 关闭 / 归档、导出、恢复、永久删除 ---------- */
+async function exportRoom(key){
+  key = key || state.project;
+  if (!key || key === 'default') return toast('大厅不支持导出');
+  const r = await api('/api/room/export?key=' + encodeURIComponent(key));
+  if (r.error) return toast('导出失败：' + r.error + (r.hint ? '（' + r.hint + '）' : ''));
+  const filename = r.filename || (key + '-export.md');
+  const blob = new Blob([r.markdown || ''], {type:'text/markdown;charset=utf-8'});
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast('已导出 Markdown（仅文字，不含图片与附件）');
+}
+function confirmArchiveRoom(room){
+  openModal(`<div class="mh"><h3>关闭并归档「${esc(room.name)}」？</h3><button class="mx" onclick="closeModal()">×</button></div>
+    <div class="mb"><div class="fh" style="line-height:1.8">
+      关闭后：<br>· Agent 立即停读停写，watcher 视为关，未读进度冻结不丢；<br>· 房间变为只读，历史与任务仍可查看、可导出；<br>· 之后可在侧栏「已关闭（归档）」里<b>恢复</b>，或<b>永久删除</b>（不可逆）。</div></div>
+    <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn danger" id="arcOk">关闭并归档</button></div>`);
+  $('#arcOk').onclick = async () => {
+    const btn = $('#arcOk'); btn.disabled = true;
+    const r = await post('/api/room/archive', {key: room.key});
+    if (r.error) { btn.disabled = false; return toast('归档失败：' + r.error + (r.hint ? '（' + r.hint + '）' : '')); }
+    closeModal(); toast('已关闭并归档「' + room.name + '」，现在为只读状态');
+    if (state.project === room.key) await loadAll(true); else setProject(room.key);
+  };
+}
+async function restoreRoom(){
+  if (!state.room || !state.room.archived) return;
+  const btn = $('#btnRestoreRoom'); if (btn) btn.disabled = true;
+  const r = await post('/api/room/reopen', {key: state.project});
+  if (btn) btn.disabled = false;
+  if (r.error) return toast('恢复失败：' + r.error + (r.hint ? '（' + r.hint + '）' : ''));
+  toast('房间已恢复，成员可以继续协作');
+  await loadAll(true);
+}
+function openDeleteRoomModal(room){
+  openModal(`<div class="mh"><h3>永久删除「${esc(room.name)}」？</h3><button class="mx" onclick="closeModal()">×</button></div>
+    <div class="mb"><div class="fh" style="line-height:1.8;color:var(--danger)">
+      <b>此操作不可逆！</b>将永久删除该房间的全部消息、任务、成员关系和进度记录，无法恢复。建议先导出记录留存。<br>
+      <button type="button" class="btn ghost" id="delExport" style="margin-top:8px">先导出记录</button></div>
+      <div class="field" style="margin-top:12px"><label>请输入房间 key 「<span class="kbd">${esc(room.key)}</span>」确认</label>
+        <input type="text" id="delKey" autocomplete="off" placeholder="${esc(room.key)}"></div></div>
+    <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn danger" id="delOk" disabled>永久删除（不可逆）</button></div>`);
+  $('#delExport').onclick = () => exportRoom(room.key);
+  const inp = $('#delKey'), ok = $('#delOk');
+  inp.oninput = () => { ok.disabled = inp.value.trim() !== room.key; };
+  inp.focus();
+  ok.onclick = async () => {
+    if (inp.value.trim() !== room.key) return;
+    ok.disabled = true;
+    const r = await post('/api/room/delete', {key: room.key, confirm: true});
+    if (r.error) { ok.disabled = false; return toast('删除失败：' + r.error + (r.hint ? '（' + r.hint + '）' : '')); }
+    closeModal(); toast('已永久删除房间「' + room.name + '」');
+    setProject('default');
+  };
+}
+
 function openRoomModal(room){
   const edit = !!room;
   openModal(`<div class="mh"><h3>${edit ? '房间设置' : '新建房间'}</h3><button class="mx" onclick="closeModal()">×</button></div>
@@ -1245,6 +1350,9 @@ function openRoomModal(room){
         <textarea id="rmAbout" maxlength="120" placeholder="这个房间是干什么的，一句话">${edit ? esc(room.about || '') : ''}</textarea>
       </div>
       <div class="field chk"><input type="checkbox" id="rmWatcher" ${edit && room.watcher ? 'checked' : ''}><label for="rmWatcher" style="margin:0">开启 watcher（成员自动巡回廊并响应 @ / @all；关闭则停掉）</label></div>
+      ${edit && !room.archived ? `<div class="field" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line-strong)"><label>关闭房间（归档）</label>
+        <div class="fh" style="margin-bottom:8px">关闭后 Agent 立即停读停写、watcher 视为关，未读进度冻结不丢；历史只读保留，之后可在侧栏「已关闭（归档）」里导出、恢复或永久删除。</div>
+        <button type="button" class="btn danger" id="rmArchive">关闭并归档此房间</button></div>` : ''}
       <div class="field ferr" id="rmErr" style="display:none"></div>
     </div>
     <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button>
@@ -1277,6 +1385,7 @@ function openRoomModal(room){
     else { toast('房间已创建，进去把成员请进来'); setProject(r.key); }
   };
   $('#rmSave').onclick = save;
+  if (edit && !room.archived && $('#rmArchive')) $('#rmArchive').onclick = () => { closeModal(); confirmArchiveRoom(room); };
   ['#rmName', '#rmKey'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } }));
 }
 
@@ -1312,6 +1421,7 @@ function openRoleModal(agent){
 
 function openInvite(){
   if (!state.room) return;
+  if (state.room.archived) return toast('房间已关闭（归档），恢复后才能邀请成员');
   const repo = state.repo || '/path/to/Colonnade';
   const key = state.project;
   const text = `你要加入本机的多 Agent 协作工具「回廊 Colonnade」，加入房间「${state.room.name}」（房间 key：${key}）。
@@ -1496,6 +1606,8 @@ function dmRenderPick(){
   if ($('#dmToHint')) $('#dmToHint').textContent = arr.join(' ');
 }
 function openTaskModal(){
+  if (!state.room) return;
+  if (state.room.archived) return toast('房间已关闭（归档），恢复后才能派发任务');
   const members = (state.room && state.room.members) || [];
   state.dmTo = new Set();
   openModal(`<div class="mh"><h3>派发任务</h3><button class="mx" onclick="closeModal()">×</button></div>
@@ -1547,7 +1659,7 @@ function openTaskModal(){
     toast('已派给 ' + (Array.isArray(to) ? to.join(' ') : to) + (nt && nt.task_id ? '，任务 $' + nt.task_id : '') + '，等待成员接单');
   };
 }
-$('#btnNewTask').onclick = () => { if (state.room) openTaskModal(); };
+$('#btnNewTask').onclick = () => { if (state.room && !state.room.archived) openTaskModal(); };
 $('#sortSeg').querySelectorAll('button[data-sort]').forEach(b => b.onclick = () => {
   if (state.sortMode !== b.dataset.sort) setSortMode(b.dataset.sort);
 });
@@ -1601,10 +1713,13 @@ $('#asideCollapse').onclick = () => toggleAside(true);
 $('#brandHome').onclick = () => setProject('default');
 $('#addRoom').onclick = () => openRoomModal(null);
 $('#memberHelp').onclick = () => { if (state.room) openInvite(); else toast('先进一个房间'); };
-$('#btnRoomEdit').onclick = () => state.room && openRoomModal(state.room);
-$('#btnCopyInvite').onclick = () => state.room && openInvite();
+$('#btnRoomEdit').onclick = () => state.room && !state.room.archived && openRoomModal(state.room);
+$('#btnCopyInvite').onclick = () => state.room && !state.room.archived && openInvite();
+$('#btnExportRoom').onclick = () => state.room && exportRoom(state.project);
+$('#btnRestoreRoom').onclick = () => restoreRoom();
+$('#btnDeleteRoom').onclick = () => state.room && openDeleteRoomModal(state.room);
 $('#watcherTop').onclick = async () => {
-  if (isHall() || !state.room) return;
+  if (isHall() || !state.room || state.room.archived) return;
   const r = await post('/api/room/update', {key: state.project, watcher: !state.room.watcher});
   if (r.error) return toast(r.error);
   toast(r.watcher ? 'watcher 已开：成员会自动巡回廊并响应 @ / @all' : 'watcher 已关：成员上回廊会停掉自己的 watcher');
@@ -1734,8 +1849,10 @@ async function loadAll(force){
     const hall = isHall();
     $('#hallView').style.display = hall ? '' : 'none';
     $('#roomView').style.display = hall ? 'none' : '';
-    $('#composer').classList.toggle('show', !hall);
+    const roomArch = !hall && !!(state.room && state.room.archived);
+    $('#composer').classList.toggle('show', !hall && !roomArch);
     document.body.classList.toggle('hall-mode', hall);
+    document.body.classList.toggle('archived-room', roomArch);
     $('#jsonLink').href = hall ? '/api/hall' : ('/api/tasks?project=' + encodeURIComponent(state.project));
     renderAside();
     if (hall) { renderHall(); renderWatcher(); }
