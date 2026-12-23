@@ -512,7 +512,13 @@ def cmd_read(args):
     print("-" * 40)
     print(d.get("body") or "（空）")
     for r in d.get("refs") or []:
-        print("附图：" + r)
+        if isinstance(r, dict):
+            if r.get("type") == "file":
+                print("附件：" + (r.get("name") or "") + ("  " + r["path"] if r.get("path") else ""))
+            else:
+                print("附图：" + str(r.get("url") or r))
+        else:
+            print("附图：" + str(r))
     if d.get("claimed_by"):
         print("已接单：%s @ %s" % (d["claimed_by"], d["claimed_at"]))
     if d["needs_reply"]:
@@ -830,9 +836,25 @@ def build_parser():
     return p
 
 
+def _hoist_global_opts(argv):
+    """允许 --project / --as 写在子命令后面（如 colon join @x --project sign），统一挪到最前。"""
+    out, keep = [], []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--project", "--as") and i + 1 < len(argv):
+            out.extend([a, argv[i + 1]]); i += 2
+        elif a.startswith("--project=") or a.startswith("--as="):
+            out.append(a); i += 1
+        else:
+            keep.append(a); i += 1
+    return out + keep
+
+
 def main(argv=None):
     parser = build_parser()
-    args = parser.parse_args(argv)
+    raw = list(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(_hoist_global_opts(raw))
     if not getattr(args, "func", None):
         parser.print_help()
         return 1

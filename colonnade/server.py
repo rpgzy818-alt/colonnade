@@ -175,7 +175,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._html((BASE / "webui.html").read_text(encoding="utf-8"))
             if u.path == "/api/health":
                 return self._json({"ok": True, "name": "colonnade", "version": __version__,
-                                   "ts": core.now_str(), "db": str(core.DB_PATH)})
+                                   "ts": core.now_str(), "db": str(core.DB_PATH),
+                                   "repo": str(BASE.parent)})
             if u.path == "/api/board":
                 return self._json(core.board())
             if u.path == "/api/tasks":

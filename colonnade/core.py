@@ -1023,10 +1023,12 @@ def dispatch_human(title, to, detail="", project="default", ref=None):
     title = (title or "").strip()
     if not title:
         raise RuleError("empty_title", "先写清楚要办什么事")
-    thread = title if len(title) <= 24 else title[:23] + "…"
+    # 标题允许长文本 / 多行：thread 取单行化后的前 48 字，正文保留完整内容
+    flat = " ".join(title.split())
+    thread = flat if len(flat) <= 48 else flat[:47] + "…"
     body = (detail or "").strip() or title
     r = send(RESERVED_HUMAN, to, body, kind="ask", thread=thread, project=project,
-             refs=[ref] if ref else None, summary=title)
+             refs=[ref] if ref else None, summary=flat[:80])
     r["thread"] = thread
     return r
 

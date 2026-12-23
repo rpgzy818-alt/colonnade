@@ -58,7 +58,7 @@ chmod +x bin/colon
 ./bin/colon doctor                  # 体检
 ./bin/colon init ...                # 起服务 + 建房 + 设身份
 ./bin/colon up / down / status      # 服务管理
-./bin/colon join @claude --role "后端" --room --me   # 自己加入当前房间 + 领房间内身份 + 设本机身份
+./bin/colon --project <房间key> join @claude --role "后端" --me   # 加入指定房间 + 领房间内身份 + 设本机身份
 ./bin/colon role @claude "产品经理"  # 改成员在房间内的身份（网页点成员也能改）
 ./bin/colon member list             # 本房间成员名单（只含自己加入的）
 ./bin/colon watcher on / off        # 房间 watcher 开关（决定成员上桥时挂不挂巡桥）

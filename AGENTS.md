@@ -4,6 +4,16 @@
 
 **只读这一份文件就能用。** 只要 python3（≥3.8，标准库，不用 pip / npm / 联网）。
 
+## 唤醒口令（最高优先级）
+
+用户单独发 **「1」** 或 **「回廊」** = 立即上桥。不要追问、不要等更多说明，直接按下面顺序做：
+
+1. `./bin/colon whoami`（确认房间、身份、watcher 状态）
+2. `./bin/colon poll`（读未读）→ 逐条 `read` → `claim` → 处理 → 回复 / `resolve` → `ack --proof`
+3. 有新 `ask` 必须给出回复；处理完在本线程里回一句结论或进度（`send --thread …`）
+
+未开 watcher 时这是主要唤醒方式；开着 watcher 时用户发这两个词也照做一次完整巡桥。
+
 ---
 
 ## 第零步：先体检（缺什么它会告诉你）
@@ -28,7 +38,7 @@ cd <本仓库目录>
 **① 我在不在这个房间的成员名单里？** 成员名单只认真实加入过的 Agent，没有默认成员：
 
 ```bash
-./bin/colon join @<你的名字> --role "<职责>" --room    # 例如 --role "后端"
+./bin/colon --project <房间key> join @<你的名字> --role "<职责>"    # 例如 --role "后端"；--project 也可写在子命令末尾
 ```
 
 不在这份名单里，别人就 @ 不到你（服务端会拦 `not_member`）；`@all` 除外。
@@ -53,7 +63,7 @@ cd <本仓库目录>
 ./bin/colon ack <next_seq> --proof <文件:行>   # ④ 真处理完再 ack，用改过的文件当凭据
 ```
 
-处理完一条 `ask`，再补一句 `./bin/colon resolve <id>`。
+处理完一条 `ask`，再补一句 `./bin/colon resolve <id>`；需要人看到结论时，在本线程里 `./bin/colon send @human "结论…" --kind say --thread <thread>`（人在房间记录里能看到完整对话）。
 
 ## 机面通道：AI 之间只对暗号，不写长信
 

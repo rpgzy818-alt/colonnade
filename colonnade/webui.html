@@ -12,7 +12,7 @@
     --accent:#0B7A63; --accent-2:#075D4C; --accent-soft:#E3F2EE;
     --sand:#F2A25C; --sand-soft:#FFF3E8; --sand-ink:#8A4B12;
     --ink-deep:#0A1F1B; --danger:#B5482F; --danger-soft:#FBEDE8;
-    --radius:14px; --radius-sm:10px;
+    --radius:14px; --radius-sm:10px; --aside-w:272px;
     --sans:"Alibaba PuHuiTi","PingFang SC","HarmonyOS Sans SC","Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",-apple-system,sans-serif;
     --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
   }
@@ -65,10 +65,17 @@
 
   /* 布局 */
   .wrap{flex:1;display:flex;min-height:0}
-  aside{width:224px;flex-shrink:0;border-right:1px solid var(--line);padding:16px 10px;overflow:auto;background:var(--paper)}
-  aside h2{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--faint);font-weight:500;margin:6px 8px 8px;text-transform:uppercase;display:flex;align-items:center}
-  aside h2 a{margin-left:auto;font-family:var(--sans);letter-spacing:0;font-size:11px;color:var(--muted);cursor:pointer;text-transform:none}
-  aside h2 a:hover{color:var(--accent-2)}
+  aside{width:var(--aside-w);flex-shrink:0;border-right:1px solid var(--line);padding:14px 14px 16px;overflow:auto;background:var(--paper);transition:width .18s ease,padding .18s ease}
+  body.aside-collapsed aside{width:0;padding-left:0;padding-right:0;border-right:0;overflow:hidden}
+  body.aside-collapsed #composer{left:0}
+  .aside-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px;color:var(--faint);font-family:var(--mono);font-size:10px;letter-spacing:.14em}
+  .aside-head button{border:0;background:transparent;color:var(--faint);font-size:14px;line-height:1;padding:2px 4px;border-radius:6px}
+  .aside-head button:hover{background:var(--surface);color:var(--accent-2)}
+  .asec{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+  .asec .sec-label{display:flex;align-items:center;margin:0 4px 8px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--faint)}
+  .asec .sec-label a{margin-left:auto;font-family:var(--sans);font-size:11px;color:var(--muted);cursor:pointer;letter-spacing:0}
+  .asec .sec-label a:hover{color:var(--accent-2)}
+  aside h2{display:none}
   .room{display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:13.5px;margin-bottom:2px;color:var(--ink-2)}
   .room:hover{background:var(--surface)}
   .room.on{background:var(--accent-soft);color:var(--accent-2);font-weight:600}
@@ -81,30 +88,29 @@
   .add-room:hover{color:var(--accent-2)}
   aside{display:flex;flex-direction:column}
   .member{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12.5px;color:var(--ink-2)}
-  .mcard{padding:8px 10px 7px;border-radius:10px;border:1px solid transparent;margin-bottom:4px;transition:border-color .15s,background .15s}
+  .mcard{padding:9px 10px 8px;border-radius:10px;border:1px solid transparent;margin-bottom:4px;transition:border-color .15s,background .15s;cursor:pointer}
   .mcard:hover{border-color:var(--line);background:#fff}
   .mcard .mc-top{display:flex;align-items:center;gap:8px;min-width:0}
-  .mcard .av{width:24px;height:24px;border-radius:7px;background:var(--surface-2);color:var(--accent-2);display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0;font-family:var(--mono)}
-  .mcard .nm{font-weight:600;color:var(--ink);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .mcard .mc-role{font-size:11.5px;color:var(--faint);margin:3px 0 0 32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mcard .av{width:26px;height:26px;border-radius:8px;background:var(--surface-2);color:var(--accent-2);display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0;font-family:var(--mono)}
+  .mcard .mc-id{min-width:0;flex:1}
+  .mcard .nm{font-weight:600;color:var(--ink);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+  .mcard .mc-role{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
   .mcard .mc-role.set{color:var(--accent-2)}
-  .mcard .mc-foot{display:flex;align-items:center;gap:6px;margin:5px 0 0 32px}
-  .mcard .mc-btn{height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line-strong);background:#fff;color:var(--ink-2);font-size:11px;font-weight:600;line-height:20px}
+  .mcard .mc-btn{height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--line-strong);background:#fff;color:var(--ink-2);font-size:11px;font-weight:600;line-height:22px;flex-shrink:0}
   .mcard .mc-btn:hover{border-color:var(--accent);color:var(--accent-2);background:var(--accent-soft)}
-  .mcard .mc-hint{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  aside .quota{margin-top:auto;padding:12px 11px 11px;border-radius:12px;background:linear-gradient(160deg,#FFF6EC,#FFFDF9 60%,#F3FAF8);border:1px solid #F1DDC6;font-size:11.5px;color:var(--ink-2);line-height:1.6}
+  .mcard .mc-hint{display:none}
+  aside .aside-foot{margin-top:auto;padding-top:14px}
+  aside .quota{padding:10px 11px 9px;border-radius:12px;background:linear-gradient(160deg,#FFF6EC,#FFFDF9 60%,#F3FAF8);border:1px solid #F1DDC6;font-size:11px;color:var(--ink-2);line-height:1.55}
   aside .quota .q-k{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--sand-ink);display:flex;align-items:center;gap:5px}
-  aside .quota .q-t{font-size:12.5px;font-weight:700;color:var(--ink);margin:3px 0 6px;line-height:1.45}
-  aside .quota p{margin:0 0 8px;color:var(--muted);font-size:11px}
+  aside .quota .q-t{font-size:12px;font-weight:700;color:var(--ink);margin:3px 0 5px;line-height:1.45}
   aside .quota .qbar{display:flex;align-items:center;gap:6px;margin:3px 0}
-  aside .quota .qbar span{font-size:10.5px;color:var(--faint);width:46px;flex-shrink:0}
+  aside .quota .qbar span{font-size:10px;color:var(--faint);width:44px;flex-shrink:0}
   aside .quota .qbar .tr{flex:1;height:6px;border-radius:99px;background:#EADFD1;overflow:hidden;display:flex;gap:2px}
   aside .quota .qbar i{display:block;height:100%;border-radius:99px;background:var(--sand)}
   aside .quota .qbar.good .tr{background:transparent}
   aside .quota .qbar.good i{background:var(--accent)}
-  aside .quota .q-hand{margin-top:8px;padding-top:7px;border-top:1px dashed #EAD7C0;font-size:10.5px;color:var(--muted)}
-  aside .quota code{font-family:var(--mono);font-size:10px;background:#fff;border:1px solid #EAD7C0;border-radius:4px;padding:0 4px;color:var(--sand-ink)}
-  aside .tip{margin:18px 8px 0;font-size:11.5px;color:var(--faint);line-height:1.7;border-top:1px solid var(--line);padding-top:12px}
+  aside .quota .q-hand{margin-top:6px;padding-top:5px;border-top:1px dashed #EAD7C0;font-size:10px;color:var(--muted)}
+  aside .quota code{font-family:var(--mono);font-size:9.5px;background:#fff;border:1px solid #EAD7C0;border-radius:4px;padding:0 4px;color:var(--sand-ink)}
 
   main{flex:1;min-width:0;overflow:auto;padding:22px 26px 200px;position:relative}
   .inner{max-width:980px;margin:0 auto}
@@ -253,7 +259,7 @@
   .more-row button{margin-top:2px}
 
   /* 吸底输入区 */
-  #composer{position:fixed;left:224px;right:0;bottom:0;z-index:15;background:linear-gradient(180deg,rgba(247,249,250,0) 0%,rgba(247,249,250,.96) 26%,var(--paper) 52%);padding:18px 26px 14px;display:none}
+  #composer{position:fixed;left:var(--aside-w);transition:left .18s ease;right:0;bottom:0;z-index:15;background:linear-gradient(180deg,rgba(247,249,250,0) 0%,rgba(247,249,250,.96) 26%,var(--paper) 52%);padding:18px 26px 14px;display:none}
   #composer.show{display:block}
   body.hall-mode main{padding-bottom:48px}
   .compose-inner{max-width:980px;margin:0 auto;background:#fff;border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 8px 28px rgba(16,26,24,.12);padding:10px 12px 8px;position:relative}
@@ -317,6 +323,46 @@
   .toast{position:fixed;left:50%;bottom:160px;transform:translateX(-50%) translateY(14px);background:var(--ink-deep);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:all .2s;z-index:60}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 
+
+  #asideToggle{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink-2);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+  #asideToggle:hover{border-color:var(--accent);color:var(--accent-2)}
+  #asideToggle svg{width:16px;height:16px}
+  .wakehint{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:11px;padding:8px 12px;margin:0 0 14px;font-size:12px;color:var(--muted);line-height:1.6}
+  .wakehint b{color:var(--ink);font-weight:600}
+  .wakehint .wk-tag{font-family:var(--mono);font-size:10px;letter-spacing:.04em;border-radius:999px;padding:1px 8px;background:var(--accent-soft);color:var(--accent-2);white-space:nowrap}
+  .wakehint.off{background:linear-gradient(90deg,var(--sand-soft),#fff 55%);border-color:#F0C79B}
+  .wakehint.off .wk-tag{background:var(--sand);color:#fff}
+  .wakehint .wk-state{margin-left:auto;font-size:11px;color:var(--faint);white-space:nowrap}
+  .board-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+  .board-bar .bb-t{font-size:13.5px;font-weight:600;color:var(--ink)}
+  .board-bar .bb-s{font-size:12px;color:var(--faint)}
+  .board-bar .btn{margin-left:auto;height:34px;padding:0 14px;font-size:12.5px}
+  .viewhint{font-size:12px;color:var(--faint);margin:-6px 0 12px;display:flex;align-items:center;gap:6px}
+  .viewhint b{color:var(--muted);font-weight:600}
+  .done-fold{margin:4px 0 10px}
+  .done-fold>button{width:100%;display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--surface);border:1px solid var(--line);border-radius:11px;color:var(--muted);font-size:12.5px;font-weight:500}
+  .done-fold>button:hover{border-color:var(--line-strong);color:var(--ink-2)}
+  .done-fold .df-n{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .done-fold .df-list{margin-top:8px}
+  .threadbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 12px;background:var(--accent-soft);border-radius:10px;font-size:12px;color:var(--accent-2)}
+  .threadbar button{margin-left:auto;border:0;background:transparent;color:var(--accent-2);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+  .m .mmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px}
+  .m .mto{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+  .m .mreply{border:0;background:transparent;color:var(--faint);font-size:11px;padding:0 2px;cursor:pointer}
+  .m .mreply:hover{color:var(--accent-2)}
+  .m .rmbox{display:flex;gap:6px;align-items:flex-end;margin-top:7px}
+  .m .rmbox textarea{flex:1;min-height:36px;max-height:120px;resize:vertical;padding:6px 9px;font-size:12.5px}
+  .m .rmbox .btn{height:34px;padding:0 13px;font-size:12px}
+  .m .askstate{font-size:10px;border-radius:999px;padding:0 6px;background:var(--sand-soft);color:var(--sand-ink)}
+  .m .askstate.ok{background:var(--surface);color:var(--faint)}
+  .dispatch-modal textarea{width:100%}
+  .dispatch-modal #dmTitle{min-height:76px;resize:vertical;line-height:1.6}
+  .dispatch-modal #dmDetail{min-height:54px;resize:vertical}
+  .dispatch-modal .dm-row{display:flex;gap:8px;align-items:center}
+  .dispatch-modal .dm-row select{flex:1;height:38px}
+  .dispatch-modal .dm-err{color:var(--danger);font-size:12px;margin-top:4px;min-height:0}
+  .invite-box{width:100%;min-height:268px;resize:vertical;line-height:1.7;font-size:12.5px;background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;padding:10px 12px;white-space:pre-wrap}
+  @media(max-width:900px){#asideToggle{display:none}body.aside-collapsed aside{width:auto;padding:10px 12px;border-bottom:1px solid var(--line);overflow-x:auto}}
   @media(max-width:900px){
     body{overflow:auto}
     .wrap{display:block}
@@ -331,12 +377,13 @@
     .dispatch .d-row{flex-wrap:wrap}
     .dispatch input#dTitle{flex:1 1 100%}
     .brand small,.top .ghostlink{display:none}
-    #composer{left:0;padding:14px 12px 10px}
+    #composer{left:0 !important;padding:14px 12px 10px}
   }
 </style>
 </head>
 <body>
 <header class="top">
+  <button id="asideToggle" title="收起 / 展开侧栏" aria-label="收起或展开侧栏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="brand" id="brandHome" title="回大厅">
     <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 21V11a9 9 0 0 1 18 0v10h-4.4V11a4.6 4.6 0 0 0-9.2 0v10z" fill="currentColor"/><path d="M9 21V11a3 3 0 0 1 6 0v10h-2.2V11a.8.8 0 0 0-1.6 0v10z" fill="#0B7A63"/></svg></span>
     回廊 <small>COLONNADE</small>
@@ -353,21 +400,26 @@
 </header>
 
 <div class="wrap">
-  <aside>
-    <h2>房间</h2>
-    <div class="room hallrow" id="rowHall" data-room="default"><span>🏛 大厅</span><span class="key">总控台</span></div>
-    <div id="rooms"></div>
-    <div class="add-room" id="addRoom">＋ 新建房间</div>
-    <h2 style="margin-top:18px">本房间成员 <a id="memberHelp">如何接入</a></h2>
-    <div id="members"></div>
-    <div class="tip">协作层｜任务派发 · 进度跟踪 · 决策确认<br>协同层｜Agent 间信号通过机面通道同步，自动归并至任务卡。</div>
-    <div class="quota" title="每个 AI 都有免费额度 / 签到活跃额度；在回廊里把活拆开、接力干，几份额度凑成一队。">
-      <div class="q-k">🧩 额度拼盘</div>
-      <div class="q-t">单份额度吃紧？<br>让多个 AI 的额度协同接力。</div>
-      <div class="qbar"><span>单人执行</span><div class="tr"><i style="width:100%"></i></div></div>
-      <div class="qbar good"><span>多人协同</span><div class="tr"><i style="width:32%"></i><i style="width:32%"></i><i style="width:32%"></i></div></div>
-      <p>按角色拆分任务，各自消耗对应账号的免费额度与活跃度。</p>
-      <div class="q-hand">额度告急时，Agent 可通过 <code>handoff</code> 将任务交接给同伴。</div>
+  <aside id="aside">
+    <div class="aside-head"><span>工作区</span><button id="asideCollapse" title="收起侧栏">«</button></div>
+    <div class="asec" style="margin-top:0;padding-top:0;border-top:0">
+      <div class="sec-label">大厅</div>
+      <div class="room hallrow" id="rowHall" data-room="default"><span>🏛 大厅 · 总控台</span></div>
+      <div class="sec-label" style="margin-top:12px">房间 <a id="addRoom">＋ 新建</a></div>
+      <div id="rooms"></div>
+    </div>
+    <div class="asec">
+      <div class="sec-label">本房间成员 <a id="memberHelp">如何接入</a></div>
+      <div id="members"></div>
+    </div>
+    <div class="aside-foot">
+      <div class="quota" title="每个 AI 都有免费额度 / 签到活跃额度；在回廊里把任务拆开、接力干，几份额度凑成一队。">
+        <div class="q-k">🧩 额度拼盘</div>
+        <div class="q-t">单份额度吃紧？让多个 AI 协同接力。</div>
+        <div class="qbar"><span>单人执行</span><div class="tr"><i style="width:100%"></i></div></div>
+        <div class="qbar good"><span>多人协同</span><div class="tr"><i style="width:32%"></i><i style="width:32%"></i><i style="width:32%"></i></div></div>
+        <div class="q-hand">额度告急时，Agent 可用 <code>handoff</code> 交接任务。</div>
+      </div>
     </div>
   </aside>
 
@@ -399,32 +451,27 @@
 
         <div class="stats" id="stats"></div>
 
-        <div class="dispatch" id="dispatch">
-          <div class="d-title"><b>派一件事</b><span>用一句话说明目标与预期结果，并指派本房间成员</span></div>
-          <div class="d-row">
-            <input id="dTitle" maxlength="60" placeholder="例如：把首页文案改成面向普通用户的一分钟版本">
-            <select id="dTo" aria-label="交给谁"></select>
-            <button class="btn primary" id="dSend">派单</button>
-          </div>
-          <div class="d-more">
-            <textarea id="dDetail" placeholder="补充说明（可选）：背景、要求、参考文件，一句话也行"></textarea>
-          </div>
-          <div class="d-hint">
-            <a id="dToggle">＋ 补充说明</a>
-            <span>回车即派单 · 仅可指派本房间已加入成员（接入方式见左侧「如何接入」）</span>
-          </div>
-          <div class="d-err" id="dErr"></div>
-        </div>
+        <div class="wakehint" id="wakeHint"></div>
 
         <div class="tabs">
           <button data-tab="tasks" class="on" id="tabTasks">任务看板 <span class="cnt" id="cntTasks"></span></button>
           <button data-tab="msgs" id="tabMsgs">房间记录 <span class="cnt" id="cntMsgs"></span></button>
         </div>
 
+        <div id="tasksPane">
+          <div class="board-bar">
+            <span class="bb-t">任务看板</span><span class="bb-s">派发任务、跟踪状态、确认结项</span>
+            <button class="btn primary" id="btnNewTask">＋ 派发任务</button>
+          </div>
+          <div class="viewhint">看板只跟踪「任务」；日常对话与回复请用底部输入框，统一写入 <b>房间记录</b>。</div>
+          <div id="tasks"></div>
+        </div>
         <div id="tasksPane"><div id="tasks"></div></div>
 
         <div id="msgsPane" style="display:none">
-          <div class="sec-title"><b>房间记录</b><span id="msgMeta"></span><span class="rule"></span><span>最新在上 · 每次 50 条</span></div>
+          <div class="sec-title"><b>房间记录</b><span id="msgMeta"></span><span class="rule"></span><span>完整对话 · 最新在上 · 每次 50 条</span></div>
+          <div class="viewhint">人类与 Agent 的发言、提问、回复都在这里；点任意一条的「回复」可在原线程下接话，代理人也会在任务看板同步状态。</div>
+          <div id="threadBar"></div>
           <div class="msgs" id="msgs"></div>
           <div class="more-row" id="moreRow"></div>
         </div>
@@ -446,6 +493,7 @@
       <button class="send-btn" id="btnSend">发送</button>
     </div>
     <div class="compose-hint">
+      <span>写入：<em>房间记录</em></span>
       <span>发给：<em id="toHint">@all</em></span>
       <span>@ 可多选，选完按 <em>空格</em> 确认</span>
       <span>图片：支持粘贴或上传 · 文件：仅附加路径引用，不上传内容</span>
@@ -482,7 +530,8 @@ const state = {
   mentions: new Set(),
   refs: [],
   mpOpen: false,
-  pending: null
+  pending: null,
+  repo: '', showDone: false, threadFilter: null, replyMsgId: null, msgDrafts: {}
 };
 
 async function api(path, opt){ const r = await fetch(path, opt); return r.json(); }
@@ -497,6 +546,7 @@ function setProject(key, pending){
   history.replaceState(null, '', key === 'default' ? location.pathname : ('?project=' + encodeURIComponent(key)));
   state.filter = 'all'; state.tab = 'tasks'; state.expanded.clear(); state.sig = '';
   state.messages = []; state.msgLimit = 50; state.mentions.clear(); state.refs = []; state.mpOpen = false;
+  state.showDone = false; state.threadFilter = null; state.replyMsgId = null; state.msgDrafts = {};
   $('#cInput').value = ''; renderPrefs(); renderMention(); closeMention();
   loadAll(true);
 }
@@ -526,12 +576,17 @@ function renderAside(){
   } else if (!members.length) {
     $('#members').innerHTML = '<div class="member"><span style="font-size:12px;color:var(--faint)">暂无成员，可查看右上角「邀请 Agent 加入」</span></div>';
   } else {
-    $('#members').innerHTML = members.map(m => `<div class="mcard" data-agent="${esc(m.agent)}">
-      <div class="mc-top"><span class="av">${esc(m.agent.replace('@','').slice(0,2).toUpperCase())}</span><span class="nm">${esc(m.agent)}</span></div>
-      <div class="mc-role ${m.role ? 'set' : ''}">职责：${esc(m.role || '未设身份')}</div>
-      <div class="mc-foot"><button class="mc-btn" data-manage="${esc(m.agent)}">管理</button><span class="mc-hint">角色设定 / 移除</span></div>
+    $('#members').innerHTML = members.map(m => `<div class="mcard" data-agent="${esc(m.agent)}" title="点击管理成员">
+      <div class="mc-top">
+        <span class="av">${esc(m.agent.replace('@','').slice(0,2).toUpperCase())}</span>
+        <div class="mc-id">
+          <div class="nm">${esc(m.agent)}</div>
+          <div class="mc-role ${m.role ? 'set' : ''}">${esc(m.role ? m.role : '未设职责')}</div>
+        </div>
+        <button class="mc-btn" data-manage="${esc(m.agent)}" title="角色设定 / 移除">管理</button>
+      </div>
     </div>`).join('');
-    $('#members').querySelectorAll('.mcard').forEach(el => el.onclick = () => openRoleModal(el.dataset.agent));
+    $('#members').querySelectorAll('.mcard').forEach(el => el.onclick = (e) => { e.stopPropagation(); openRoleModal(el.dataset.agent); });
   }
 }
 
@@ -540,6 +595,15 @@ function renderWatcher(){
   $('#watcherTop').classList.toggle('on', on);
   $('#watcherTop').querySelector('.wsw-t').textContent = on ? 'watcher 开' : 'watcher 关';
   $('#watcherTop').style.display = isHall() ? 'none' : '';
+  renderWakeHint();
+}
+function renderWakeHint(){
+  const el = $('#wakeHint'); if (!el) return;
+  const on = !!(state.room && state.room.watcher);
+  el.className = 'wakehint' + (on ? '' : ' off');
+  el.innerHTML = `<span class="wk-tag">${on ? 'watcher 已开' : 'watcher 未开'}</span>
+    <span>${on ? '成员会在后台定时巡桥；需要它立刻处理时，也可以单独发口令：' : '需要 Agent 立刻处理时，在对话里单独给它发：'}<b>「1」</b> 或 <b>「回廊」</b>，它就会上桥读消息、接单并回复。</span>
+    <span class="wk-state">未开 watcher 时这是标准唤醒方式</span>`;
 }
 
 function renderHall(){
@@ -588,11 +652,7 @@ function renderRoomHeader(){
   bits.push(`任务 ${r.task_count || 0}`);
   if (r.about) bits.unshift(r.about);
   $('#roomSub').textContent = bits.join(' · ');
-  const sel = $('#dTo'); const keep = sel.value;
-  const opts = (r.members || []).map(m => `<option value="${esc(m.agent)}">${esc(m.agent)}${m.role ? ' · ' + esc(m.role) : ''}</option>`).join('');
-  sel.innerHTML = opts || '<option value="">（先让成员加入）</option>';
-  if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
-  $('#memberHelp').title = '让 Agent 在仓库目录里跑：./bin/colon join @它的名字 --role "职责"';
+  $('#memberHelp').title = '点击查看给目标 Agent 的接入提示词';
 }
 
 /* ---------- 数据 ---------- */
@@ -632,22 +692,34 @@ function refsHtml(refs){
   }).join('');
 }
 
-function msgHtml(m, withThread){
-  const who = m.sender === '@human' ? '我' : m.sender;
-  const tag = m.kind !== 'say' ? `<span class="tag ${m.kind}">${KIND_CN[m.kind] || m.kind}</span>` : '';
-  const th = (withThread && m.thread) ? `<span class="tag" title="属于哪件事">${esc(m.thread)}</span>` : '';
-  const to = (m.sender === '@human' && m.to && m.to.length) ? `<span style="font-size:11px;color:var(--faint)"> → ${esc(m.to.join(' '))}</span>` : '';
+function msgHtml(m, withThread, opts){
+  opts = opts || {};
+  const human = m.sender === '@human';
+  const who = human ? '我' : m.sender;
+  const to = (m.to && m.to.length) ? `<span class="mto">→ ${esc(m.to.join(' '))}</span>` : '';
+  const kindTag = m.kind !== 'say' ? `<span class="tag ${m.kind}">${KIND_CN[m.kind] || m.kind}</span>` : '';
+  const th = (withThread && m.thread) ? `<span class="tag" title="所属事项">${esc(m.thread)}</span>` : '';
+  const askState = (m.kind === 'ask' && m.needs_reply) ? `<span class="askstate ${m.state === 'open' ? '' : 'ok'}">${m.state === 'open' ? '待回复' : '已回复'}</span>` : '';
   const imgs = refsHtml(m.refs);
-  return `<div class="m" data-mid="${m.id || ''}"><span class="who ${m.sender === '@human' ? 'human' : ''}">${esc(who)}${to}</span>
-    <span class="body-wrap"><span class="txt">${tag}${th}${esc(m.body || '')}</span>${imgs ? `<div>${imgs}</div>` : ''}</span>
+  const meta = `<div class="mmeta">${kindTag}${th}${askState}${to}${opts.reply ? `<button class="mreply" data-rmsg="${m.id || ''}" title="在原线程下回复">↩ 回复</button>` : ''}</div>`;
+  const rbox = (opts.reply && state.replyMsgId === m.id) ? `<div class="rmbox">
+      <textarea data-rdraft="${m.id}" placeholder="回复 ${esc(who)}…（Enter 发送，Shift+Enter 换行）">${esc(state.msgDrafts[m.id] || '')}</textarea>
+      <button class="btn primary" data-sendreply="${m.id}">发送</button></div>` : '';
+  return `<div class="m" data-mid="${m.id || ''}"><span class="who ${human ? 'human' : ''}">${esc(who)}</span>
+    <span class="body-wrap">${meta}<span class="txt">${esc(m.body || '')}</span>${imgs ? `<div>${imgs}</div>` : ''}${rbox}</span>
     <span class="ts">${esc(fmtTime(m.ts))}</span></div>`;
 }
 
 function renderMsgs(){
-  const list = state.messages || [];
-  $('#msgs').innerHTML = list.length ? list.map(m => msgHtml(m, true)).join('')
-    : '<div class="empty" style="border:0"><b>还没有人说话</b>在下面的输入框里说第一句话吧。</div>';
-  $('#msgMeta').textContent = `共 ${state.msgTotal} 条${list.length ? ' · 已显示最新 ' + list.length + ' 条' : ''}`;
+  const all = state.messages || [];
+  const list = state.threadFilter ? all.filter(m => m.thread === state.threadFilter) : all;
+  $('#threadBar').innerHTML = state.threadFilter
+    ? `<div class="threadbar"><span>当前只看线程：<b>${esc(state.threadFilter)}</b></span><button id="btnClearThread">查看全部记录</button></div>` : '';
+  const bc = $('#btnClearThread'); if (bc) bc.onclick = () => { state.threadFilter = null; state.replyMsgId = null; renderMsgs(); };
+  $('#msgs').innerHTML = list.length ? list.map(m => msgHtml(m, true, {reply:true})).join('')
+    : (state.threadFilter ? '<div class="empty" style="border:0"><b>这个线程还没有消息</b>切回全部记录看看其他对话。</div>'
+      : '<div class="empty" style="border:0"><b>还没有对话记录</b>在底部输入框里发第一条消息，或从任务看板派发任务。</div>');
+  $('#msgMeta').textContent = `共 ${state.msgTotal} 条${list.length ? ' · 已显示 ' + list.length + ' 条' : ''}${state.threadFilter ? ' · 已按线程筛选' : ''}`;
   $('#moreRow').innerHTML = state.hasMore
     ? `<button class="btn ghost" id="btnMore">加载更早的 50 条</button>`
     : (list.length ? '<span>已经到底了</span>' : '');
@@ -686,17 +758,15 @@ function taskHtml(t){
   } else {
     actions = `<button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看记录'}</button>`;
   }
-  if (t.status !== 'waiting' && t.status !== 'done' && open) {
-    actions += `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 确认结项</button>`;
-  }
   const owner = t.owner ? `<span class="t-owner">${esc(t.owner)}</span>` : '';
   const overdue = t.overdue ? `<span class="overdue">⏰ 超过 15 分钟没人接单</span>` : '';
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
   const detail = open ? `<div class="t-detail">
-      ${msgs ? `<div class="blk"><h4>进度可视化 · 对话与结论</h4>${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">暂无对话记录，仅同步到机面协同信号。</div>'}
+      <div class="blk" style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h4 style="margin:0">进度可视化 · 对话与结论</h4><button class="mreply" style="margin-left:auto" data-act="thread" data-t="${esc(t.thread)}">在房间记录中查看本线程 →</button></div>
+      ${msgs ? `<div class="blk">${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">暂无对话记录，仅同步到机面协同信号。</div>'}
       ${wires ? `<div class="blk"><h4>机面信号 · Agent 协同轨迹（已自动归并）</h4>${wires}</div>` : ''}
       <div class="reply">
-        <textarea data-draft="${esc(t.thread)}" placeholder="${t.status === 'waiting' ? '填写决策意见，Agent 下次上桥即可查看' : '补充说明或反馈，Agent 下次上桥即可查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
+        <textarea data-draft="${esc(t.thread)}" placeholder="${t.status === 'waiting' ? '填写决策意见（会同步到房间记录），Agent 下次上桥即可查看' : '补充说明或反馈（会同步到房间记录），Agent 下次上桥即可查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
     </div>` : '';
@@ -717,12 +787,26 @@ function render(force){
   if (!force && sig === state.sig) { renderStats(); renderMsgs(); return; }
   state.sig = sig;
   renderStats(); renderRoomHeader(); renderWatcher(); renderMsgs();
-  const list = state.data.tasks.filter(t => state.filter === 'all' || t.status === state.filter);
-  const label = state.filter === 'all' ? '所有的事' : (STATUS_UI[state.filter] ? STATUS_UI[state.filter].pill : state.filter);
-  $('#tasks').innerHTML = state.data.tasks.length
-    ? `<div class="sec-title"><b>${esc(label)}</b><span>${list.length} 件</span><span class="rule"></span></div>` +
-      (list.length ? list.map(taskHtml).join('') : '<div class="empty"><b>该状态下暂无任务</b>点击上方状态可查看全部</div>')
-    : `<div class="empty"><b>还没有任务</b>在上方填写任务标题，指定本房间成员并点击「派单」，成员上桥后即可收到。</div>`;
+  const all = state.data.tasks;
+  let html;
+  if (!all.length) {
+    html = '<div class="empty"><b>还没有任务</b>点击右上角「＋ 派发任务」，写清目标并指派本房间成员，成员上桥后即可收到。</div>';
+  } else if (state.filter === 'all') {
+    const active = all.filter(t => t.status !== 'done');
+    const done = all.filter(t => t.status === 'done');
+    html = `<div class="sec-title"><b>进行中的任务</b><span>${active.length} 件</span><span class="rule"></span></div>` +
+      (active.length ? active.map(taskHtml).join('') : '<div class="empty"><b>当前没有进行中的任务</b>可在右上角「＋ 派发任务」发起新任务</div>');
+    if (done.length) {
+      html += `<div class="done-fold"><button id="btnDoneFold">✓ 已完成 ${done.length} 件<span class="df-n">${state.showDone ? '收起 ▲' : '展开查看 ▼'}</span></button>${state.showDone ? `<div class="df-list">${done.map(taskHtml).join('')}</div>` : ''}</div>`;
+    }
+  } else {
+    const list = all.filter(t => t.status === state.filter);
+    const label = STATUS_UI[state.filter] ? STATUS_UI[state.filter].pill : state.filter;
+    html = `<div class="sec-title"><b>${esc(label)}</b><span>${list.length} 件</span><span class="rule"></span></div>` +
+      (list.length ? list.map(taskHtml).join('') : '<div class="empty"><b>该状态下暂无任务</b>点击上方状态可查看全部</div>');
+  }
+  $('#tasks').innerHTML = html;
+  const df = $('#btnDoneFold'); if (df) df.onclick = () => { state.showDone = !state.showDone; render(true); };
 }
 
 function swTab(tab){
@@ -901,7 +985,7 @@ function openRoleModal(agent){
       <div class="field"><label>成员</label><input type="text" value="${esc(m.agent)}" disabled></div>
       <div class="field"><label>在本房间的身份 / 职责</label>
         <input type="text" id="roleInput" maxlength="40" placeholder="例如：产品经理、后端、测试、设计" value="${esc(m.role || '')}">
-        <div class="fh">写进房间档案：Agent 上桥第一件事就是 <span class="kbd">./bin/colon whoami</span> 时会读取「房间职责」，并据此开展协作。<br>常用：产品经理 · 前端 · 后端 · 测试 · 设计 · 运营 · 资料整理</div>
+        <div class="fh">写入房间档案：Agent 上桥执行 <span class="kbd">./bin/colon whoami</span> 时会读取「房间职责」，并据此开展协作。<br>常用：产品经理 · 前端 · 后端 · 测试 · 设计 · 运营 · 资料整理</div>
       </div>
       <div class="field ferr" id="roleErr" style="display:none"></div>
     </div>
@@ -924,26 +1008,48 @@ function openRoleModal(agent){
 }
 
 function openInvite(){
-  const cmd = `./bin/colon join @你的名字 --role "职责，如 后端"`;
+  if (!state.room) return;
+  const repo = state.repo || '/path/to/Colonnade';
+  const key = state.project;
+  const text = `你要加入本机的多 Agent 协作工具「回廊 Colonnade」，加入房间「${state.room.name}」（房间 key：${key}）。
+
+回廊仓库就在本机：${repo}（如果这个目录不存在，请先向用户确认仓库路径）
+
+请照做：
+1. 进入该目录，先读 AGENTS.md；
+2. 运行：./bin/colon --project ${key} join @你的名字 --role "你的职责，例如 后端"；
+3. 运行：./bin/colon --project ${key} whoami，按里面的身份和检查清单上桥：读未读、接单、处理并回复；
+4. 以后用户单独发「1」或「回廊」，就是让你立刻上桥看消息并处理。
+
+加入成功后你会出现在房间成员列表里，之后就能被 @ 和派任务。`;
   openModal(`<div class="mh"><h3>邀请 Agent 加入「${esc(state.room.name)}」</h3><button class="mx" onclick="closeModal()">×</button></div>
     <div class="mb">
-      <p style="font-size:13px;color:var(--ink-2);margin:0 0 10px">成员列表仅展示已实际加入的 Agent。将以下指令发送给对应 Agent，执行完成后即会出现在成员列表中：</p>
-      <div class="field"><label>① 让 Agent 进入房间并领身份</label>
-        <div class="kbd" style="display:block;padding:10px 12px;white-space:pre-wrap;font-size:12px">cd &lt;回廊仓库目录&gt;
-${esc(cmd)} --project ${esc(state.project)}
-./bin/colon whoami</div>
-        <div class="fh">身份（--role）将写入房间档案，Agent 每次上桥都会读取并遵循；可随时在左侧成员卡片中调整。</div></div>
-      <div class="field"><label>② 直接发给它的开场白（复制即可）</label>
-        <textarea id="inviteText" readonly style="min-height:92px">读 AGENTS.md，然后执行：./bin/colon join @<你的名字> --role "这里填职责" --project ${esc(state.project)}，再 ./bin/colon whoami 按房间里的身份和检查清单上台。</textarea>
-        <div class="fh"><a href="#" id="inviteCopy" style="color:var(--accent-2)">复制开场白</a></div></div>
-      <p style="font-size:12px;color:var(--faint);margin:0">房间暂无成员时无法派单或提及成员，以确保成员均为已接入的真实 Agent。</p>
+      <p style="font-size:13px;color:var(--ink-2);margin:0 0 10px">把下面这段话原样发给目标 Agent（它不需要提前知道回廊），把 <b>@你的名字</b> 和 <b>你的职责</b> 换成它自己的即可。它执行完就会出现在左侧成员列表。</p>
+      <textarea id="inviteText" class="invite-box">${esc(text)}</textarea>
+      <div class="fh" style="margin-top:8px"><a href="#" id="inviteCopy" style="color:var(--accent-2);font-weight:600">复制这段提示词</a>
+        <span style="color:var(--faint)"> · 首次接入后，Agent 会按 AGENTS.md 的检查清单上桥</span></div>
     </div>
-    <div class="mf"><button class="btn primary" onclick="closeModal()">知道了</button></div>`);
-  $('#inviteCopy').onclick = e => { e.preventDefault(); const t = $('#inviteText'); t.select(); try { document.execCommand('copy'); toast('已复制'); } catch(_) {} };
+    <div class="mf"><button class="btn primary" onclick="closeModal()">完成</button></div>`);
+  $('#inviteCopy').onclick = async e => {
+    e.preventDefault();
+    const t = $('#inviteText');
+    try { await navigator.clipboard.writeText(t.value); toast('已复制提示词'); }
+    catch(_) { t.select(); try { document.execCommand('copy'); toast('已复制提示词'); } catch(__) { toast('请手动全选复制'); } }
+  };
 }
 
 /* ---------- 事件（委托） ---------- */
 document.addEventListener('click', async e => {
+  const rbtn = e.target.closest('[data-rmsg]');
+  if (rbtn) {
+    const id = +rbtn.dataset.rmsg;
+    state.replyMsgId = (state.replyMsgId === id) ? null : id;
+    renderMsgs();
+    if (state.replyMsgId) { const ta = document.querySelector(`textarea[data-rdraft="${id}"]`); if (ta) ta.focus(); }
+    return;
+  }
+  const sbtn = e.target.closest('[data-sendreply]');
+  if (sbtn) { await sendReply(+sbtn.dataset.sendreply); return; }
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act, thread = btn.dataset.t;
@@ -951,6 +1057,10 @@ document.addEventListener('click', async e => {
   if (act === 'toggle') {
     if (state.expanded.has(thread)) state.expanded.delete(thread); else state.expanded.add(thread);
     render(true); return;
+  }
+  if (act === 'thread') {
+    state.threadFilter = thread; state.replyMsgId = null; swTab('msgs'); renderMsgs();
+    $('#msgsPane').scrollIntoView({block:'start'}); return;
   }
   if (act === 'nudge') {
     const r = await post('/api/task/nudge', {thread, to: (task && task.owner) || '@all', project: state.project});
@@ -975,31 +1085,79 @@ document.addEventListener('click', async e => {
 document.addEventListener('input', e => {
   const ta = e.target.closest('textarea[data-draft]');
   if (ta) state.drafts[ta.dataset.draft] = ta.value;
+  const rt = e.target.closest('textarea[data-rdraft]');
+  if (rt) state.msgDrafts[rt.dataset.rdraft] = rt.value;
+});
+document.addEventListener('keydown', e => {
+  const rt = e.target.closest('textarea[data-rdraft]');
+  if (rt && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(+rt.dataset.rdraft); }
 });
 
-/* 派单 */
-async function sendDispatch(){
-  const title = $('#dTitle').value.trim();
-  if (!title) { $('#dTitle').focus(); return; }
-  const to = $('#dTo').value;
-  if (!to) { $('#dErr').textContent = '房间还没有成员：先点右上「邀请 Agent 加入」，让 Agent 自己进来。'; return; }
-  $('#dSend').disabled = true; $('#dErr').textContent = '';
-  const r = await post('/api/task/new', {title, to, detail: $('#dDetail').value.trim(), project: state.project});
-  $('#dSend').disabled = false;
-  if (r.error) { $('#dErr').textContent = r.error + (r.hint ? '：' + r.hint : ''); return; }
-  $('#dTitle').value = ''; $('#dDetail').value = '';
-  $('#dispatch').classList.remove('open'); $('#dToggle').textContent = '＋ 补充说明';
-  toast('已派给 ' + to + '，等待成员接单'); await loadAll(true);
+/* 房间记录内联回复 */
+async function sendReply(id){
+  const m = (state.messages || []).find(x => x.id === id); if (!m) return;
+  const ta = document.querySelector(`textarea[data-rdraft="${id}"]`);
+  const body = ta ? ta.value.trim() : '';
+  if (!body) { toast('请先填写回复内容'); if (ta) ta.focus(); return; }
+  const target = m.sender === '@human' ? '@all' : m.sender;
+  const r = await post('/api/send', {sender:'@human', project: state.project, to: [target], kind:'say', body, thread: m.thread || null});
+  if (r.error) return toast(r.error + (r.hint ? '：' + r.hint : ''));
+  state.msgDrafts[id] = ''; state.replyMsgId = null;
+  toast(r.resolved ? '已回复，相关待决策已结清' : '已回复');
+  await loadAll(true);
 }
-$('#dSend').onclick = sendDispatch;
-$('#dTitle').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDispatch(); } });
-$('#dToggle').onclick = () => {
-  const d = $('#dispatch'); d.classList.toggle('open');
-  $('#dToggle').textContent = d.classList.contains('open') ? '－ 收起说明' : '＋ 补充说明';
-  if (d.classList.contains('open')) $('#dDetail').focus();
-};
+
+/* 派发任务弹窗 */
+function openTaskModal(){
+  const members = (state.room && state.room.members) || [];
+  const opts = members.map(m => `<option value="${esc(m.agent)}">${esc(m.agent)}${m.role ? ' · ' + esc(m.role) : ''}</option>`).join('');
+  openModal(`<div class="mh"><h3>派发任务</h3><button class="mx" onclick="closeModal()">×</button></div>
+    <div class="mb dispatch-modal">
+      <div class="field"><label>任务内容 *（支持多行长文本）</label>
+        <textarea id="dmTitle" placeholder="用一句话或多行写清：要做什么、目标结果、验收标准…">${esc(state.taskDraftTitle || '')}</textarea>
+        <div class="fh">任务会以提问（ask）写入房间记录，并在任务看板生成可跟踪卡片；正文支持多行，不再限制短标题。</div>
+      </div>
+      <div class="field"><label>指派成员 *</label>
+        <div class="dm-row"><select id="dmTo">${opts || '<option value="">暂无成员，请先邀请 Agent 加入</option>'}</select></div>
+        <div class="fh">仅可选择已加入本房间的成员；没有成员时请先点右上角「邀请 Agent 加入」。</div>
+      </div>
+      <div class="field"><label>补充说明（可选）</label>
+        <textarea id="dmDetail" placeholder="背景、参考文件路径、约束条件…">${esc(state.taskDraftDetail || '')}</textarea>
+      </div>
+      <div class="dm-err" id="dmErr"></div>
+    </div>
+    <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button>
+      <button class="btn primary" id="dmSend">发布任务</button></div>`);
+  $('#dmTitle').focus();
+  $('#dmSend').onclick = async () => {
+    const title = $('#dmTitle').value.trim();
+    const to = $('#dmTo').value;
+    const err = $('#dmErr'); err.textContent = '';
+    if (!title) { err.textContent = '请先填写任务内容'; $('#dmTitle').focus(); return; }
+    if (!to) { err.textContent = '当前房间暂无成员，请先点右上角「邀请 Agent 加入」让 Agent 接入'; return; }
+    state.taskDraftTitle = title; state.taskDraftDetail = $('#dmDetail').value;
+    $('#dmSend').disabled = true;
+    const r = await post('/api/task/new', {title, to, detail: $('#dmDetail').value.trim(), project: state.project});
+    $('#dmSend').disabled = false;
+    if (r.error) { err.textContent = r.error + (r.hint ? '：' + r.hint : ''); return; }
+    state.taskDraftTitle = ''; state.taskDraftDetail = '';
+    closeModal(); state.filter = 'all'; state.tab = 'tasks';
+    toast('已派给 ' + to + '，等待成员接单');
+    await loadAll(true);
+  };
+}
+$('#btnNewTask').onclick = () => { if (state.room) openTaskModal(); };
 
 /* 顶栏 / 页签 / 设置 */
+function toggleAside(force){
+  const cur = document.body.classList.contains('aside-collapsed');
+  const next = typeof force === 'boolean' ? force : !cur;
+  document.body.classList.toggle('aside-collapsed', next);
+  try { localStorage.setItem('colon.aside', next ? 'collapsed' : 'open'); } catch(_) {}
+}
+try { if (localStorage.getItem('colon.aside') === 'collapsed') document.body.classList.add('aside-collapsed'); } catch(_) {}
+$('#asideToggle').onclick = () => toggleAside();
+$('#asideCollapse').onclick = () => toggleAside(true);
 $('#brandHome').onclick = () => setProject('default');
 $('#addRoom').onclick = () => openRoomModal(null);
 $('#memberHelp').onclick = () => { if (state.room) openInvite(); else toast('先进一个房间'); };
@@ -1109,6 +1267,7 @@ document.addEventListener('keydown', e => {
 /* ---------- 轮询 ---------- */
 async function loadAll(force){
   try {
+    if (!state.repo) { try { const h = await api('/api/health'); state.repo = h.repo || ''; } catch(_) {} }
     await loadHallData();
     await loadRoomData();
     const hall = isHall();
