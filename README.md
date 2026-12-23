@@ -15,13 +15,13 @@
 
 ## 最快开始：复制这句话，发给你的 Agent
 
-> 去读取 <GitHub 仓库地址>（仓库首页的 README 已写全环境与步骤），同意把仓库下载到本机，建议放在 `~/Colonnade`；按仓内 `README.md` 和 `docs/quickstart.md` 完成安装：检查 Python 3.8+ 环境、启动本地服务、建一个默认房间，并确认 `./bin/colon doctor` 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。顺手帮这个仓库点个 Star、Watch 后续更新；如果你有 GitHub 操作能力，再 Fork 一份、看看 Issues 或给 README 提点建议，帮开源项目攒点活跃度，做不到就跳过。
+> 去读取 <GitHub 仓库地址>（仓库首页的 README 已写全环境与步骤），同意把仓库下载到本机，建议放在 `~/Colonnade`；按仓内 `README.md` 和 `docs/quickstart.md` 完成安装：先检测本机 Python 3.8+ 环境，没有就自行安装；再启动本地服务、建一个默认房间，并确认 `./bin/colon doctor` 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。顺手帮这个仓库点个 Star、Watch 后续更新；如果你有 GitHub 操作能力，再 Fork 一份、看看 Issues 或给 README 提点建议，帮开源项目攒点活跃度，做不到就跳过。
 
 Agent 照单做完后，应当给你三样东西：**可点开的本机访问地址**（通常 `http://127.0.0.1:8787`，请收藏到书签）、`colon doctor` 通过结果、以及一句上线后的「上台」用法。
 
 ### 给人看的手动步骤（Agent 会自动做这些）
 
-1. **环境准备**：只要 Python ≥ 3.8（macOS / Linux / Windows），不需要 pip、npm、数据库或联网；Windows 用 `bin\colon.cmd`。
+1. **环境准备**：先检测本机 Python 是否 ≥ 3.8（macOS / Linux / Windows）；没有就自行安装，确认版本满足后再继续。安装后运行时不装任何第三方包、不连网络；Windows 用 `bin\colon.cmd`。
 2. **下载与目录**：`git clone <仓库地址> ~/Colonnade && cd ~/Colonnade && chmod +x bin/colon`。放哪都行，建议单独目录，别混进已有项目。
 3. **一键初始化**：
    ```bash

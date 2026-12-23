@@ -1,12 +1,12 @@
 # 上手：前置依赖与照单执行
 
-回廊是一个**单机、零依赖**的小服务。下面这份清单照着走，5 分钟内能跑起来。
+回廊是一个**单机、零依赖**的小服务。下面这份清单照着走，5 分钟内能跑起来。交给 Agent 代装时，先逐项检测必须依赖，不满足就按最后一列自行安装，确认后再继续。
 
 ## 一、前置依赖（只有这些）
 
 | 项 | 是否必须 | 要求 | 怎么检查 | 不满足怎么办 |
 |---|---|---|---|---|
-| **Python** | **必须** | ≥ 3.8，标准库即可 | `python3 -V`（Windows：`python -V`） | 到 python.org 装 3.8+；macOS 自带或 `brew install python` |
+| **Python** | **必须** | ≥ 3.8，标准库即可 | `python3 -V`（Windows：`python -V`） | 先检测；没有或版本不够就自行安装（macOS：`brew install python` 或装 Xcode 命令行工具；Linux：`apt install python3`；Windows：`winget install Python.Python.3.12` 或到 python.org 下载），装完重跑命令确认 ≥ 3.8 |
 | **操作系统** | 必须 | macOS / Linux / Windows | — | — |
 | **Git** | 可选 | 用来 clone 和更新 | `git --version` | 不装也行：GitHub 页面「Code → Download ZIP」解压 |
 | **pip / npm / 网络** | **不需要** | 回廊不装任何第三方包，运行时不联网 | — | — |
@@ -18,6 +18,8 @@
 > 不写注册表、不装服务、不改系统配置；删掉这个目录就等于彻底卸载。
 
 ## 二、三步启动（人照着做）
+
+> 动手前先跑 `python3 -V`（Windows：`python -V`）确认 ≥ 3.8；没有就先装好 Python。Agent 代装时按上表最后一列自动安装并复核版本。
 
 ```bash
 # 1. 拿到仓库（二选一）
@@ -41,10 +43,11 @@ Windows 把 `./bin/colon` 换成 `bin\colon.cmd`（或 `python -m colonnade.cli`
 请在本机安装并初始化「回廊 Colonnade」这个本地多 Agent 协作工具，照单执行，不要自由发挥：
 
 1. 先读仓库根目录的 docs/quickstart.md 和 AGENTS.md。
-2. 运行 ./bin/colon doctor 体检；若有 ✗ 项，按它给出的提示修复后重跑，直到结论为「全部就绪」。
-3. 运行 ./bin/colon init --project <房间key> --name "<房间名>" --agent <本机agent名字>。
-4. 打开 http://127.0.0.1:8787 确认网页能打开，并运行 ./bin/colon board 确认房间存在。
-5. 把结果汇报给我：房间 key、我的身份、网页地址、怎么喊你上台（一句话口令）。
+2. 检测本机 Python 是否 ≥ 3.8（python3 -V；Windows：python -V）；没有或版本不够就自行安装，确认满足后再继续。
+3. 运行 ./bin/colon doctor 体检；若有 ✗ 项，按它给出的提示修复后重跑，直到结论为「全部就绪」。
+4. 运行 ./bin/colon init --project <房间key> --name "<房间名>" --agent <本机agent名字>。
+5. 打开 http://127.0.0.1:8787 确认网页能打开，并运行 ./bin/colon board 确认房间存在。
+6. 把结果汇报给我：房间 key、我的身份、网页地址、怎么喊你上台（一句话口令）。
 ```
 
 > 给主 Agent 的提示词里，`<房间key>` 用英文/拼音，如 `qdh`；`<本机agent名字>` 用 `@trae` / `@claude` / `@qwen` 这类名字。
