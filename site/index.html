@@ -116,6 +116,11 @@ section { padding: 92px 0; }
 .hero-copy .lead { margin: 22px 0 26px; max-width: 35em; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .hero-note { margin: 16px 0 0; font-size: 12.5px; color: var(--faint); letter-spacing: .01em; }
+.hero-prompt { margin-top: 16px; max-width: 35em; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-1); text-align: left; }
+.hero-prompt .hp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--accent-2); }
+.hero-prompt .hp-copy { flex-shrink: 0; border: 1px solid var(--control-border); background: var(--paper); color: var(--accent-2); border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.hero-prompt .hp-copy:hover { background: var(--accent-soft); border-color: var(--accent); }
+.hero-prompt-text { margin: 8px 0 0; font-family: var(--mono); font-size: 11px; line-height: 1.75; color: var(--ink-2); white-space: pre-wrap; word-break: break-word; max-height: 98px; overflow: auto; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; white-space: nowrap; }
 .chip i { font-style: normal; color: var(--accent); font-weight: 600; }
@@ -341,8 +346,12 @@ section { padding: 92px 0; }
       <h1 class="display">你的 AI 们，<br>在同一条回廊里上班。</h1>
       <p class="lead">回廊是一个免费、开源的本地多 Agent 调度协同工具。把你常用的几个 AI 助手（千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊……）接进同一个「房间」：<b>你负责派活、看进度、做决策</b>，分工、交接和进度由回廊自动串起来——一个人，也能带着一支 AI 团队把事干完。</p>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="#install">复制安装提示词 <span class="arw">↓</span></a>
+        <button class="btn btn-primary" type="button" data-copy-prompt data-label="复制安装提示词">复制安装提示词</button>
         <a class="btn btn-ghost" href="#understand">一分钟看懂</a>
+      </div>
+      <div class="hero-prompt">
+        <div class="hp-head"><span>复制这句话，发给你的 Agent，它自动搞定</span><button class="hp-copy" type="button" data-copy-prompt data-label="复制">复制</button></div>
+        <pre class="hero-prompt-text" id="heroPromptPreview"></pre>
       </div>
       <div class="chips" aria-label="四个关键事实">
         <span class="chip gold"><i>¥</i>完全免费 · 开源</span>
@@ -614,7 +623,7 @@ cd Colonnade
     <div class="copy-prompt">
       <div class="copy-head">
         <p class="ct">复制这句话，发给你的 Agent，它自动搞定</p>
-        <button class="copy-btn" id="copyPrompt" type="button">复制这句话</button>
+        <button class="copy-btn" id="copyPrompt" type="button" data-copy-prompt data-label="复制这句话">复制这句话</button>
       </div>
       <pre class="term" id="installPrompt">去读取 https://github.com/ ，同意把仓库下载到本机（建议放在 ~/Colonnade），按仓内 README.md 和 docs/quickstart.md 完成安装：检查 Python 3.8+ 环境，启动本地服务，建一个默认房间，并确认 ./bin/colon doctor 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。顺手帮这个仓库点个 Star、Watch 后续更新；如果你有 GitHub 操作能力，再 Fork 一份、看看 Issues 或给 README 提点建议，帮开源项目攒点活跃度，做不到就跳过。</pre>
     </div>
@@ -680,9 +689,12 @@ cd Colonnade
 <script>
 const nav = document.getElementById('nav');
 addEventListener('scroll', () => nav.classList.toggle('is-scrolled', scrollY > 24), {passive: true});
-const copyBtn = document.getElementById('copyPrompt');
-if (copyBtn) copyBtn.addEventListener('click', async () => {
-  const text = document.getElementById('installPrompt').textContent;
+const promptSource = document.getElementById('installPrompt');
+const promptPreview = document.getElementById('heroPromptPreview');
+if (promptSource && promptPreview) promptPreview.textContent = promptSource.textContent.trim();
+document.querySelectorAll('[data-copy-prompt]').forEach(btn => btn.addEventListener('click', async () => {
+  if (!promptSource) return;
+  const text = promptSource.textContent.trim();
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; }
   catch (_) {
@@ -692,9 +704,10 @@ if (copyBtn) copyBtn.addEventListener('click', async () => {
     try { ok = document.execCommand('copy'); } catch (__) {}
     document.body.removeChild(ta);
   }
-  copyBtn.textContent = ok ? '已复制，去发给你的 Agent 吧' : '复制失败，请手动选中复制';
-  setTimeout(() => { copyBtn.textContent = '复制这句话'; }, 2600);
-});
+  const orig = btn.dataset.label || btn.textContent;
+  btn.textContent = ok ? '已复制，去发给你的 Agent 吧' : '复制失败，请手动复制';
+  setTimeout(() => { btn.textContent = orig; }, 2600);
+}));
 </script>
 </body>
 </html>
