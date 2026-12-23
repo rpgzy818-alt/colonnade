@@ -1026,10 +1026,11 @@ def tasks(project="default"):
             "messages": ms, "wires": ws,
         })
 
-    # 待你决策/待验收优先排前面；同状态按最新时间倒序
-    rank = {"waiting": 0, "review": 1, "blocked": 2, "doing": 3, "todo": 4, "done": 5}
-    out.sort(key=lambda x: (rank.get(x["status"], 9),
-                            -(_parse_ts(x["latest_ts"]).timestamp() if _parse_ts(x["latest_ts"]) else 0)))
+    # 任务看板按最新动态时间倒序（最新处理的在最上面），时间相同再按消息/信号序号倒序
+    def _ts_key(x):
+        t = _parse_ts(x.get("latest_ts")) if x.get("latest_ts") else None
+        return t.timestamp() if t else 0
+    out.sort(key=lambda x: (-_ts_key(x), -x.get("sort_id", 0)))
     return {"project": project, "generated_at": now_str(), "stats": stats,
             "total": len(out), "tasks": out, "status_label": STATUS_LABEL}
 
