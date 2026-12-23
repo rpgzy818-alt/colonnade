@@ -598,7 +598,7 @@ def cmd_board(args):
 
 # ------------------------------------------------------------ 人面任务 / 机面 wire
 
-STATUS_ICON = {"waiting": "◆", "blocked": "■", "doing": "●", "todo": "○", "done": "✓"}
+STATUS_ICON = {"waiting": "◆", "review": "◐", "blocked": "■", "doing": "●", "todo": "○", "done": "✓"}
 
 
 def cmd_task(args):
@@ -607,8 +607,8 @@ def cmd_task(args):
         d = _http("GET", "/api/tasks?project=" + urllib.parse.quote(project))
         _die_if_error(d)
         st = d["stats"]
-        print("▌%s · %d 件事  ●进行中 %d  ◆待你拍板 %d  ■卡住 %d  ○待接单 %d  ✓已完成 %d" %
-              (project, d["total"], st["doing"], st["waiting"], st["blocked"], st["todo"], st["done"]))
+        print("▌%s · %d 件事  ●进行中 %d  ◆待你决策 %d  ◐待验收 %d  ■受阻 %d  ○待接单 %d  ✓已完成 %d" %
+              (project, d["total"], st["doing"], st["waiting"], st.get("review", 0), st["blocked"], st["todo"], st["done"]))
         for t in d["tasks"]:
             print("%s [%s] %s  → %s" % (STATUS_ICON.get(t["status"], "·"), t["status_label"],
                                          t["title"], t["owner"] or "—"))

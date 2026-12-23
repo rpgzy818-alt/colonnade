@@ -158,6 +158,15 @@ CREATE TABLE IF NOT EXISTS room_members (
   joined     TEXT NOT NULL,
   PRIMARY KEY (project_id, agent)
 );
+
+-- 任务结项确认：执行者只能报完成（wire done → review），最终结项由派发人/人确认后落库。
+CREATE TABLE IF NOT EXISTS task_closed (
+  project_id INTEGER NOT NULL,
+  thread     TEXT NOT NULL,
+  closed_by  TEXT,
+  closed_at  TEXT,
+  PRIMARY KEY (project_id, thread)
+);
 """
 
 
@@ -843,7 +852,7 @@ def wire_list(project="default", thread=None, limit=50):
 # ---------------------------------------------------------------- 人面视图：任务看板
 
 STATUS_LABEL = {"todo": "待接单", "doing": "进行中", "waiting": "待你拍板",
-                "blocked": "卡住了", "done": "已完成"}
+                "review": "待验收", "blocked": "卡住了", "done": "已完成"}
 
 
 def _parse_ts(t):
@@ -870,6 +879,8 @@ def tasks(project="default"):
             "SELECT * FROM messages WHERE project_id=? ORDER BY id ASC", (pid,)).fetchall()]
         wires = [_wire_row(r) for r in conn.execute(
             "SELECT * FROM wire WHERE project_id=? ORDER BY id ASC", (pid,)).fetchall()]
+        closed = {r["thread"]: dict(r) for r in conn.execute(
+            "SELECT thread, closed_by, closed_at FROM task_closed WHERE project_id=?", (pid,)).fetchall()}
     finally:
         conn.close()
 
@@ -893,7 +904,7 @@ def tasks(project="default"):
 
     now = datetime.now()
     out = []
-    stats = {"doing": 0, "waiting": 0, "blocked": 0, "done": 0, "todo": 0}
+    stats = {"doing": 0, "waiting": 0, "review": 0, "blocked": 0, "done": 0, "todo": 0}
     for t in order:
         g = groups[t]
         ms, ws = g["msgs"], g["wires"]
@@ -911,8 +922,10 @@ def tasks(project="default"):
         asks_to_human = [m for m in open_asks if RESERVED_HUMAN in (m.get("to") or [])]
         claimed = [m for m in open_asks if m.get("claimed_by")]
 
-        if last_w and last_w["op"] == "done" and not asks_to_human:
+        if t in closed:
             status = "done"
+        elif last_w and last_w["op"] == "done" and not asks_to_human:
+            status = "review"   # 执行者已报完成，等派发人（人）确认结项
         elif asks_to_human:
             status = "waiting"
         elif blocked or (last_w and last_w["op"] == "block"):
@@ -923,7 +936,7 @@ def tasks(project="default"):
         elif last_w and last_w["op"] in ("claim", "progress", "sync", "handoff"):
             status = "doing"
         else:
-            status = "done"
+            status = "review"
 
         # 负责人：有人接单看接单人；否则看最近一条消息/信号的对象
         owner = None
@@ -988,6 +1001,9 @@ def tasks(project="default"):
         elif status == "doing":
             nxt = "%s 正在办" % (owner or "AI")
             actions = ["nudge", "task_done"]
+        elif status == "review":
+            nxt = "%s 已报完成，待你验收确认结项" % (owner or "执行者")
+            actions = ["task_done"]
         else:
             nxt = "已完成"
             actions = []
@@ -1010,8 +1026,8 @@ def tasks(project="default"):
             "messages": ms, "wires": ws,
         })
 
-    # 进行中/待拍板优先排前面；同状态按最新时间倒序
-    rank = {"waiting": 0, "blocked": 1, "doing": 2, "todo": 3, "done": 4}
+    # 待你决策/待验收优先排前面；同状态按最新时间倒序
+    rank = {"waiting": 0, "review": 1, "blocked": 2, "doing": 3, "todo": 4, "done": 5}
     out.sort(key=lambda x: (rank.get(x["status"], 9),
                             -(_parse_ts(x["latest_ts"]).timestamp() if _parse_ts(x["latest_ts"]) else 0)))
     return {"project": project, "generated_at": now_str(), "stats": stats,
@@ -1034,7 +1050,7 @@ def dispatch_human(title, to, detail="", project="default", ref=None):
 
 
 def resolve_thread(thread, project="default", actor=None):
-    """人面一键收尾：把这件事里所有未答复的 ask 标为已答复。"""
+    """派发人/人确认结项：关闭未答复 ask，并记入 task_closed（执行者的 wire done 只进入待验收）。"""
     conn = connect()
     try:
         pid = _pid(conn, project)
@@ -1042,10 +1058,14 @@ def resolve_thread(thread, project="default", actor=None):
             "UPDATE messages SET state='answered' WHERE project_id=? AND thread=? AND needs_reply=1 AND state='open'",
             (pid, thread))
         n = cur.rowcount
+        conn.execute(
+            "INSERT INTO task_closed(project_id, thread, closed_by, closed_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(project_id, thread) DO UPDATE SET closed_by=excluded.closed_by, closed_at=excluded.closed_at",
+            (pid, thread, actor or RESERVED_HUMAN, now_str()))
         conn.commit()
     finally:
         conn.close()
-    return {"ok": True, "thread": thread, "resolved": n}
+    return {"ok": True, "thread": thread, "resolved": n, "closed": True}
 
 
 def board():
@@ -1146,6 +1166,7 @@ def hall():
         })
     tot = {"rooms": len([r for r in rooms if not r["is_hall"]]), "members": sum(r["members"] for r in rooms),
            "waiting": sum(r["stats"].get("waiting", 0) for r in rooms),
+           "review": sum(r["stats"].get("review", 0) for r in rooms),
            "blocked": sum(r["stats"].get("blocked", 0) for r in rooms),
            "doing": sum(r["stats"].get("doing", 0) for r in rooms),
            "todo": sum(r["stats"].get("todo", 0) for r in rooms),

@@ -65,6 +65,12 @@ cd <本仓库目录>
 
 处理完一条 `ask`，再补一句 `./bin/colon resolve <id>`；需要人看到结论时，在本线程里 `./bin/colon send @human "结论…" --kind say --thread <thread>`（人在房间记录里能看到完整对话）。
 
+### 接单要回应，办完给结果（硬规则）
+
+- **接单后必须回应**：`claim <id>` 之后，在本线程回一句 `./bin/colon send @human "已接单，计划……，预计……" --kind say --thread <thread>`，让派发人知道你已经接手。
+- **办完必须给结果**：完成后在本线程 `./bin/colon send @human "已完成：……（结论 + 指针）" --kind say --thread <thread>`，同时 `wire post --op done --thread <thread> --ref 文件:行`，再 `resolve` + `ack --proof`。只 ack 不说话不算交付。
+- **最终结项由派发人（@human）确认**：Agent 的 `wire done` 只会把任务推进到「待验收」；你**不能**替人点结项。人确认后任务才归档为已完成。若然人来问，明确说“已交付，待你验收”。
+
 ## 机面通道：AI 之间只对暗号，不写长信
 
 台前（给人看）用 `send` 说人话；你和别的 Agent 之间的进度、交接优先走 `wire`——它不进人类时间线、不占红点，只带产物指针与指纹：

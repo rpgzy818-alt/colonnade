@@ -213,8 +213,11 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(t["status"], "doing")
         core.wire_post("@bob", "@human", r["thread"], "done", ref="site/index.html:1", project="p1")
         t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
-        self.assertEqual(t["status"], "done")
+        self.assertEqual(t["status"], "review")  # 执行者报完成 → 待验收，不能自行终态
         self.assertEqual(t["last_wire"]["op"], "done")
+        core.resolve_thread(r["thread"], "p1", actor="@human")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
+        self.assertEqual(t["status"], "done")
 
     def test_waiting_on_human_and_resolve_thread(self):
         core.send("@bob", "@human", "两个方案选哪个？见 方案.md:12", kind="ask", thread="选方案", project="p1")

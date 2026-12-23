@@ -121,7 +121,7 @@
   .kbd{font-family:var(--mono);font-size:11px;background:var(--surface);color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-weight:400}
   .hello .h-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
-  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px}
   .stat{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;cursor:pointer;transition:border-color .15s,transform .15s;text-align:left}
   .stat:hover{border-color:var(--line-strong);transform:translateY(-1px)}
   .stat.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(11,122,99,.12)}
@@ -129,6 +129,7 @@
   .stat .k{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
   .stat .k i{width:7px;height:7px;border-radius:50%;display:inline-block}
   .st-waiting .n{color:var(--sand-ink)} .st-waiting .k i{background:var(--sand)}
+  .st-review .n{color:var(--accent-2)} .st-review .k i{background:var(--accent)}
   .st-blocked .n{color:var(--danger)} .st-blocked .k i{background:var(--danger)}
   .st-doing .k i{background:var(--accent)}
   .st-todo .k i{background:var(--faint)}
@@ -157,6 +158,7 @@
   .chip.s-waiting{background:var(--sand-soft);color:var(--sand-ink)}
   .chip.s-blocked{background:var(--danger-soft);color:var(--danger)}
   .chip.s-doing{background:var(--accent-soft);color:var(--accent-2)}
+  .chip.s-review{background:#D5EAE4;color:var(--accent-2)}
   .hcard .hc-foot{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:11.5px;color:var(--faint)}
   .hcard .hc-foot .btn{margin-left:auto}
   .hcard.new{border:1.5px dashed var(--line-strong);background:transparent;align-items:center;justify-content:center;text-align:center;color:var(--muted);cursor:pointer;min-height:170px}
@@ -205,12 +207,15 @@
   .task.st-waiting::before{background:var(--sand)}
   .task.st-blocked::before{background:var(--danger)}
   .task.st-doing::before{background:var(--accent)}
+  .task.st-review{border-color:#A8D3C9;background:linear-gradient(90deg,#EAF6F2,#fff 46%)}
+  .task.st-review::before{background:var(--accent-2)}
   .task.st-done{opacity:.72}
   .task.st-done::before{background:var(--line-strong)}
   .t-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
   .pill.waiting{background:var(--sand);color:#fff}
   .pill.doing{background:var(--accent-soft);color:var(--accent-2)}
+  .pill.review{background:var(--accent-2);color:#fff}
   .pill.todo{background:var(--surface);color:var(--muted)}
   .pill.blocked{background:var(--danger-soft);color:var(--danger)}
   .pill.done{background:var(--surface);color:var(--faint)}
@@ -347,7 +352,8 @@
   .threadbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 12px;background:var(--accent-soft);border-radius:10px;font-size:12px;color:var(--accent-2)}
   .threadbar button{margin-left:auto;border:0;background:transparent;color:var(--accent-2);font-size:12px;text-decoration:underline;text-underline-offset:2px}
   .m .mmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px}
-  .m .mto{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+  .m .mto{font-family:var(--mono);font-size:11px;color:var(--ink-2);font-weight:600}
+  .m .mto .at{color:var(--accent-2)}
   .m .mreply{border:0;background:transparent;color:var(--faint);font-size:11px;padding:0 2px;cursor:pointer}
   .m .mreply:hover{color:var(--accent-2)}
   .m .rmbox{display:flex;gap:6px;align-items:flex-end;margin-top:7px}
@@ -513,6 +519,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;
 const fmtTime = ts => (ts || '').slice(5, 16);
 const STATUS_UI = {
   waiting: {pill:'待你决策', icon:'◆'},
+  review:  {pill:'待验收', icon:'◐'},
   blocked: {pill:'受阻', icon:'■'},
   doing:   {pill:'进行中', icon:'●'},
   todo:    {pill:'待接单', icon:'○'},
@@ -610,7 +617,7 @@ function renderHall(){
   const h = state.hall; if (!h) return;
   const t = h.totals || {};
   const cells = [['room','房间', t.rooms||0], ['members','成员', t.members||0], ['waiting','待你决策', t.waiting||0],
-                 ['blocked','受阻', t.blocked||0], ['doing','进行中', t.doing||0]];
+                 ['review','待验收', t.review||0], ['blocked','受阻', t.blocked||0], ['doing','进行中', t.doing||0]];
   $('#hallTot').innerHTML = cells.map(([k,label,n]) => `<div class="ht"><div class="n">${n}</div><div class="k">${label}</div></div>`).join('');
   const rooms = h.rooms.filter(r => !r.is_hall);
   $('#hallRoomCount').textContent = `${rooms.length} 个`;
@@ -618,6 +625,7 @@ function renderHall(){
     const s = r.stats || {};
     const chips = [];
     if (s.waiting) chips.push(`<span class="chip s-waiting">待决策 <b>${s.waiting}</b></span>`);
+    if (s.review) chips.push(`<span class="chip s-review">待验收 <b>${s.review}</b></span>`);
     if (s.blocked) chips.push(`<span class="chip s-blocked">受阻 <b>${s.blocked}</b></span>`);
     if (s.doing) chips.push(`<span class="chip s-doing">进行中 <b>${s.doing}</b></span>`);
     if (s.todo) chips.push(`<span class="chip">待接单 <b>${s.todo}</b></span>`);
@@ -674,7 +682,7 @@ async function loadRoomData(){
 /* ---------- 渲染 ---------- */
 function renderStats(){
   const s = state.data.stats;
-  const cells = [['waiting','待你决策'],['blocked','受阻'],['doing','进行中'],['todo','待接单'],['done','已完成']];
+  const cells = [['waiting','待你决策'],['review','待验收'],['blocked','受阻'],['doing','进行中'],['todo','待接单'],['done','已完成']];
   $('#stats').innerHTML = cells.map(([k,label]) =>
     `<button class="stat st-${k} ${state.filter === k ? 'on' : ''}" data-f="${k}"><div class="n">${s[k] || 0}</div><div class="k"><i></i>${label}</div></button>`).join('');
   $('#stats').querySelectorAll('.stat').forEach(el => el.onclick = () => {
@@ -695,8 +703,8 @@ function refsHtml(refs){
 function msgHtml(m, withThread, opts){
   opts = opts || {};
   const human = m.sender === '@human';
-  const who = human ? '我' : m.sender;
-  const to = (m.to && m.to.length) ? `<span class="mto">→ ${esc(m.to.join(' '))}</span>` : '';
+  const who = human ? '我' : String(m.sender || '').replace(/^@/, '');
+  const to = (m.to && m.to.length) ? `<span class="mto">→ ${esc(m.to.join(' ')).replace(/@([\w\u4e00-\u9fa5-]+)/g, '<span class="at">@$1</span>')}</span>` : '';
   const kindTag = m.kind !== 'say' ? `<span class="tag ${m.kind}">${KIND_CN[m.kind] || m.kind}</span>` : '';
   const th = (withThread && m.thread) ? `<span class="tag" title="所属事项">${esc(m.thread)}</span>` : '';
   const askState = (m.kind === 'ask' && m.needs_reply) ? `<span class="askstate ${m.state === 'open' ? '' : 'ok'}">${m.state === 'open' ? '待回复' : '已回复'}</span>` : '';
@@ -747,6 +755,9 @@ function taskHtml(t){
   if (t.status === 'waiting') {
     actions = `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 确认结项</button>
       <button class="btn tiny" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '收起'}</button>`;
+  } else if (t.status === 'review') {
+    actions = `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 验收结项</button>
+      <button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看验收记录'}</button>`;
   } else if (t.status === 'blocked') {
     actions = `<button class="btn tiny" data-act="nudge" data-t="${esc(t.thread)}">请对方补充说明</button>
       <button class="btn tiny" data-act="done" data-t="${esc(t.thread)}">确认已解决</button>
@@ -1227,7 +1238,7 @@ function renderSearch(){
   const d = searchState.data, q = searchState.q, pop = $('#searchPop');
   if (!d) return;
   if (!d.total) { pop.innerHTML = `<div class="sp-empty">没有找到含「${esc(q)}」的内容</div>`; pop.classList.add('show'); return; }
-  const ST = {waiting:'待决策', blocked:'受阻', doing:'进行中', todo:'待接单', done:'已完成'};
+  const ST = {waiting:'待决策', review:'待验收', blocked:'受阻', doing:'进行中', todo:'待接单', done:'已完成'};
   let html = '';
   if (d.tasks.length) html += `<div class="sp-head">任务 · ${d.tasks.length}</div>` + d.tasks.map((t, i) => `<div class="sp-item" data-sk="task" data-i="${i}">
     <span class="sp-tag">${esc(ST[t.status] || t.status)}</span><span class="sp-main">${hl(t.title, q)}</span><span class="sp-sub">${esc(t.project_name)}${t.owner ? ' · ' + esc(t.owner) : ''}</span></div>`).join('');
