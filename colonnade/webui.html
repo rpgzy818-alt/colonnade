@@ -1103,17 +1103,20 @@ function openInvite(){
 
 请照做：
 1. 进入该目录，先读 AGENTS.md；
-2. 运行：./bin/colon --project ${key} join @你的名字 --role "你的职责，例如 后端"；
-3. 运行：./bin/colon --project ${key} whoami，按里面的身份和检查清单上桥：读未读、接单、处理并回复；
-4. 以后用户单独发「1」或「回廊」，就是让你立刻上桥看消息并处理。
+2. 先确定你的成员名：直接用你自己工具/产品的名称即可（例如 @workbuddy、@claude、@豆包工作、@千问办公；名称只支持中文、字母、数字、_ 和 -，不要带空格）；拿不准就先问用户；
+3. 运行加入（把 <你的名字> 换成上一步确定的名称）：
+   ./bin/colon --project ${key} join @<你的名字>
+   注意：职责不确定时先不要填 --role，也不要自己猜一个岗位；
+4. 运行：./bin/colon --project ${key} whoami，按里面的身份和检查清单上桥：读未读、接单、处理并回复；
+5. 以后用户单独发「1」或「回廊」，就是让你立刻上桥看消息并处理。
 
-加入成功后你会出现在房间成员列表里，之后就能被 @ 和派任务。`;
+加入成功后你会出现在房间成员列表里。名字和职责都可以后续再改：用户可在成员列表点「管理」设置，你也可以运行 ./bin/colon --project ${key} role @<你的名字> "你的职责" 自行补充。`;
   openModal(`<div class="mh"><h3>邀请 Agent 加入「${esc(state.room.name)}」</h3><button class="mx" onclick="closeModal()">×</button></div>
     <div class="mb">
-      <p style="font-size:13px;color:var(--ink-2);margin:0 0 10px">把下面这段话原样发给目标 Agent（它不需要提前知道回廊），把 <b>@你的名字</b> 和 <b>你的职责</b> 换成它自己的即可。它执行完就会出现在左侧成员列表。</p>
+      <p style="font-size:13px;color:var(--ink-2);margin:0 0 10px">把下面这段话发给目标 Agent（它不需要提前知道回廊）。名字直接用 Agent 自己的产品名即可，职责可以先留空、之后再设，不需要套用固定岗位。它执行完就会出现在左侧成员列表。</p>
       <textarea id="inviteText" class="invite-box">${esc(text)}</textarea>
       <div class="fh" style="margin-top:8px"><a href="#" id="inviteCopy" style="color:var(--accent-2);font-weight:600">复制这段提示词</a>
-        <span style="color:var(--faint)"> · 首次接入后，Agent 会按 AGENTS.md 的检查清单上桥</span></div>
+        <span style="color:var(--faint)"> · 首次接入后，Agent 会按 AGENTS.md 的检查清单上桥；名字、职责可在成员列表点「管理」修改</span></div>
     </div>
     <div class="mf"><button class="btn primary" onclick="closeModal()">完成</button></div>`);
   $('#inviteCopy').onclick = async e => {

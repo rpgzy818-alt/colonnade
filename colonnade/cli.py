@@ -304,7 +304,7 @@ def _print_checklist(args, proj, who=None):
         if m["agent"] == me:
             role = m.get("role") or ""
     print("上桥检查清单（%s · %s）" % (room["name"], room["key"]))
-    print("  1. 身份：%s%s" % (me or "未设置", ("　房间内职责：" + role + "（进入即按此身份说话办事）") if role else "　房间内职责：未设定"))
+    print("  1. 身份：%s%s" % (me or "未设置", ("　房间内职责：" + role + "（进入即按此身份说话办事）") if role else "　房间内职责：未设定（先按用户当次指令办事；可在成员列表「管理」设置，或运行 colon role %s \"你的职责\" 补充）" % (me or "@你的名字")))
     if room.get("watcher"):
         print("  2. watcher：开 → 挂上巡桥：`./bin/colon watch --interval 60`（后台跑）或设定时任务每 60 秒 `colon poll`")
     else:
