@@ -150,6 +150,22 @@ class Handler(BaseHTTPRequestHandler):
         (UPLOAD_DIR / name).write_bytes(raw)
         return self._json({"ok": True, "url": "/uploads/" + name, "size": n})
 
+    def _serve_site_asset(self, name):
+        """只读提供官网同款静态图（如联系我们二维码），供本地界面离线可用。"""
+        f = BASE.parent / "site" / "assets" / name
+        if not f.exists():
+            return self._json({"error": "not found"}, 404)
+        data = f.read_bytes()
+        ctype = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif",
+                 "webp": "image/webp", "svg": "image/svg+xml"}.get(f.suffix[1:].lower(),
+                                                                  "application/octet-stream")
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(data)
+
     def _serve_upload(self, path):
         name = path[len("/uploads/"):]
         if not name or "/" in name or ".." in name or not name.replace(".", "").replace("-", "").replace("_", "").isalnum():
@@ -225,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.hall())
             if u.path == "/api/room":
                 return self._json(core.room_info(q.get("key") or "default"))
+            if u.path == "/assets/contact-qr.png":
+                return self._serve_site_asset("contact-qr.png")
             if u.path.startswith("/uploads/"):
                 return self._serve_upload(u.path)
             return self._json({"error": "not found", "path": u.path}, 404)
