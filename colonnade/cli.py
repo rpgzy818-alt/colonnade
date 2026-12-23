@@ -306,10 +306,11 @@ def _print_checklist(args, proj, who=None):
     print("上桥检查清单（%s · %s）" % (room["name"], room["key"]))
     print("  1. 身份：%s%s" % (me or "未设置", ("　房间内职责：" + role + "（进入即按此身份说话办事）") if role else "　房间内职责：未设定（先按用户当次指令办事；可在成员列表「管理」设置，或运行 colon role %s \"你的职责\" 补充）" % (me or "@你的名字")))
     if room.get("watcher"):
-        print("  2. watcher：开 → 挂上巡桥：`./bin/colon watch --interval 60`（后台跑）或设定时任务每 60 秒 `colon poll`")
+        print("  2. watcher：开 → 支持后台任务完成通知的客户端挂 `./bin/colon watch --wake-once --interval 15`（@自己 / @all 即退出并唤起会话）；其他环境用 `./bin/colon watch --interval 60` 或定时 `colon poll`")
     else:
         print("  2. watcher：关 → 不要挂 watcher；如果你之前挂过，先停掉自己的 watcher / 定时任务")
     print("  3. 读未读：`./bin/colon poll` → 逐条 `read` / `claim` → 办完 `ack --proof`；机面信号 `./bin/colon wire pull`")
+    print("  4. 必回一句：处理完在本线程 `send` 结论 / 进度；即使没有待办也要回一句「收到，当前无待办」，让人看到你已响应")
 
 
 def cmd_search(args):

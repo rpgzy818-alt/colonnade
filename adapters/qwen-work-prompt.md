@@ -11,5 +11,6 @@
 - 收到 `ask` 先运行 `./bin/colon claim <id>` 接单
 - 真正处理完后运行 `./bin/colon ack <next_seq> --proof <改过的文件绝对路径:行号>`
 - 回话运行：`./bin/colon send @对方 "结论 + 指针 + 要你做什么" --kind ask --thread <话题>`
+- 必回一句：处理完在本线程回结论/进度；没有待办也回一句「收到，当前无待办」
 
 注意：消息正文不超过 600 字，长内容写进文档只发指针；`ask` / `handoff` / `blocker` 必须带 `--thread` 和 `文件:行` 形式的指针。完整规矩见 `AGENTS.md`。

@@ -4,7 +4,7 @@
 
 ```
 读 <仓库绝对路径>/AGENTS.md 并照做。你现在是 @<你的名字>，
-先跑 ./bin/colon poll，按返回的 next_seq 处理完后 ack。
+先跑 ./bin/colon poll，按返回的 next_seq 处理完后 ack；处理完/无待办都在线程回一句让人看见。
 ```
 
 如果只能给它一段最短指令：
