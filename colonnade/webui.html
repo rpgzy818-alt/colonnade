@@ -128,6 +128,13 @@
   .stat .n{font-size:23px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
   .stat .k{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
   .stat .k i{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .taskfilter{display:flex;align-items:center;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+  .tf-btn{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:12.5px;color:var(--muted);cursor:pointer}
+  .tf-btn b{color:var(--ink);font-weight:600;margin-left:3px}
+  .tf-btn:hover{border-color:var(--line-strong);color:var(--ink)}
+  .tf-btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .tf-btn.on b{color:var(--accent)}
+  .tf-tip{font-size:11.5px;color:var(--faint)}
   .st-waiting .n{color:var(--sand-ink)} .st-waiting .k i{background:var(--sand)}
   .st-review .n{color:var(--accent-2)} .st-review .k i{background:var(--accent)}
   .st-blocked .n{color:var(--danger)} .st-blocked .k i{background:var(--danger)}
@@ -469,6 +476,7 @@
             <span class="bb-t">任务看板</span><span class="bb-s">派发任务、跟踪状态、确认结项</span>
             <button class="btn primary" id="btnNewTask">＋ 派发任务</button>
           </div>
+          <div class="taskfilter" id="taskFilter"></div>
           <div class="viewhint">看板只跟踪「任务」；日常对话与回复请用底部输入框，统一写入 <b>房间记录</b>。</div>
           <div id="tasks"></div>
         </div>
@@ -688,6 +696,13 @@ function renderStats(){
   $('#stats').querySelectorAll('.stat').forEach(el => el.onclick = () => {
     state.filter = (state.filter === el.dataset.f) ? 'all' : el.dataset.f; render(true);
   });
+  const tf = $('#taskFilter');
+  if (tf) {
+    const total = state.data.tasks.length;
+    tf.innerHTML = `<button class="tf-btn ${state.filter === 'all' ? 'on' : ''}" id="btnAllTasks">全部任务 <b>${total}</b></button>
+      <span class="tf-tip">${state.filter === 'all' ? '展示全部进行中任务，已完成任务折叠在底部' : '当前按状态筛选，点击「全部任务」返回总览'}</span>`;
+    $('#btnAllTasks').onclick = () => { state.filter = 'all'; render(true); };
+  }
   $('#cntTasks').textContent = state.data.tasks.length;
   $('#cntMsgs').textContent = state.msgTotal;
 }
