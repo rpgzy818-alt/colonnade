@@ -278,8 +278,8 @@
   #composer{position:fixed;left:var(--aside-w);transition:left .18s ease;right:0;bottom:0;z-index:15;background:linear-gradient(180deg,rgba(247,249,250,0) 0%,rgba(247,249,250,.96) 26%,var(--paper) 52%);padding:18px 26px 14px;display:none}
   #composer.show{display:block}
   body.hall-mode main{padding-bottom:48px}
-  .compose-inner{max-width:980px;margin:0 auto;background:#fff;border:1px solid var(--line-strong);border-radius:16px;box-shadow:0 8px 28px rgba(16,26,24,.12);padding:10px 12px 8px;position:relative}
-  .compose-inner:focus-within{border-color:var(--accent)}
+  .compose-inner{max-width:980px;margin:0 auto;background:#fff;border:1.5px solid #B7CAC5;border-radius:18px;box-shadow:0 10px 30px rgba(16,26,24,.11);padding:12px 14px 10px;position:relative;transition:border-color .16s, box-shadow .16s}
+  .compose-inner:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(11,122,99,.12),0 10px 30px rgba(16,26,24,.11)}
   .prefs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
   .prefs:empty{display:none}
   .pref{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:3px 6px 3px 8px;font-size:12px;color:var(--ink-2);max-width:280px}
@@ -287,16 +287,21 @@
   .pref .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
   .pref .px{border:0;background:transparent;color:var(--faint);font-size:14px;line-height:1;padding:0 2px}
   .pref .px:hover{color:var(--danger)}
-  .compose-row{display:flex;align-items:center;gap:6px}
-  .icon-btn{height:34px;min-width:34px;padding:0 9px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink-2);font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0}
-  .icon-btn:hover{border-color:var(--accent);color:var(--accent-2)}
-  .icon-btn.at{font-family:var(--mono);font-weight:700;font-size:14px}
-  #cInput{flex:1;border:0;box-shadow:none;padding:7px 8px;margin:0;resize:none;min-height:36px;max-height:150px;line-height:22px;background:transparent;vertical-align:middle}
-  .send-btn{height:36px;padding:0 18px;border-radius:999px;border:0;background:var(--accent);color:#fff;font-weight:600;font-size:13px;flex-shrink:0}
+  #cInput{display:block;width:100%;border:0;box-shadow:none;padding:2px 4px 10px;margin:0;resize:none;min-height:66px;max-height:180px;font-size:15px;line-height:1.65;color:var(--ink);background:transparent;outline:none}
+  #cInput::placeholder{color:#7F918C;font-size:14px;opacity:1}
+  .compose-bar{display:flex;align-items:center;gap:10px;padding-top:7px;border-top:1px solid var(--line)}
+  .compose-tools{display:flex;align-items:center;gap:5px;flex-shrink:0}
+  .icon-btn{height:34px;min-width:34px;padding:0 10px;border-radius:10px;border:0;background:transparent;color:var(--ink-2);font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;cursor:pointer}
+  .icon-btn:hover{background:var(--surface);color:var(--accent-2)}
+  .icon-btn svg{width:15px;height:15px;flex-shrink:0}
+  .icon-btn.at{font-family:var(--mono);font-weight:700;font-size:16px}
+  .compose-mid{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;overflow:hidden}
+  .compose-tip{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .to-pill{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;color:var(--accent-2);background:var(--accent-soft);border-radius:999px;padding:3px 9px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  .to-pill[hidden]{display:none}
+  .send-btn{height:38px;min-width:76px;padding:0 20px;border-radius:999px;border:0;background:var(--accent);color:#fff;font-weight:600;font-size:13.5px;flex-shrink:0;cursor:pointer}
   .send-btn:hover{background:var(--accent-2)}
   .send-btn:disabled{opacity:.5}
-  .compose-hint{font-size:11px;color:var(--faint);padding:3px 4px 0;display:flex;gap:12px;flex-wrap:wrap}
-  .compose-hint em{font-style:normal;color:var(--muted)}
 
   /* @ 名单 */
   #mentionPop{position:fixed;left:0;top:0;width:280px;max-height:300px;overflow:auto;background:#fff;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 10px 30px rgba(16,26,24,.16);padding:6px;display:none;z-index:30}
@@ -403,6 +408,8 @@
     .dispatch input#dTitle{flex:1 1 100%}
     .brand small,.top .ghostlink{display:none}
     #composer{left:0 !important;padding:14px 12px 10px}
+    .compose-tip{display:none}
+    .compose-mid{justify-content:flex-start}
   }
 </style>
 </head>
@@ -510,19 +517,18 @@
   <div class="compose-inner">
     <div id="mentionPop"></div>
     <div class="prefs" id="prefs"></div>
-    <div class="compose-row">
-      <button class="icon-btn at" id="btnAt" title="选人（点击插入）">@</button>
-      <button class="icon-btn" id="btnImg" title="选图片上传（也可以直接粘贴图片）">图片</button>
-      <button class="icon-btn" id="btnFile" title="选文件：只记路径不传内容">文件</button>
-      <textarea id="cInput" rows="1" data-mention="1" placeholder="输入消息内容，可 @ 成员或附加图片 / 文件…"></textarea>
+    <textarea id="cInput" rows="2" data-mention="1" placeholder="输入消息，@ 成员或直接粘贴截图；不 @ 任何人则作为公共信息…"></textarea>
+    <div class="compose-bar">
+      <div class="compose-tools">
+        <button class="icon-btn at" id="btnAt" title="选人（点击插入）" aria-label="提及成员">@</button>
+        <button class="icon-btn" id="btnImg" title="上传图片（也可以直接粘贴截图）" aria-label="上传图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-9 8"/></svg>图片</button>
+        <button class="icon-btn" id="btnFile" title="上传文件（仅记录本地路径，不上传内容）" aria-label="上传文件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.4 3.4 0 0 1 4.8 4.8l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.4-8.4"/></svg>文件</button>
+      </div>
+      <div class="compose-mid">
+        <span class="to-pill" id="toHintWrap" hidden></span>
+        <span class="compose-tip">Enter 发送 · Shift+Enter 换行 · 可粘贴截图</span>
+      </div>
       <button class="send-btn" id="btnSend">发送</button>
-    </div>
-    <div class="compose-hint">
-      <span>写入：<em>房间记录</em></span>
-      <span>发给：<em id="toHint">公共信息</em></span>
-      <span>@ 点击成员直接插入，可连续 @ 多人</span>
-      <span>发送：<em>⌘/Ctrl + Enter</em>（Enter 亦可，Shift+Enter 换行）</span>
-      <span>图片：支持粘贴或上传 · 文件：仅附加路径引用，不上传内容</span>
     </div>
     <input type="file" id="fileImg" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
     <input type="file" id="fileAny" multiple hidden>
@@ -882,7 +888,11 @@ function renderMention(){
 function updateToHint(){
   const el = $('#cInput');
   const arr = resolveTargets(el ? el.value : '', [...state.mentions], []);
-  if ($('#toHint')) $('#toHint').textContent = arr.length ? arr.join(' ') : '公共信息';
+  const box = $('#toHintWrap');
+  if (box) {
+    box.hidden = !arr.length;
+    box.textContent = arr.length ? '发给 ' + arr.join(' ') : '';
+  }
 }
 function positionMention(){
   const pop = $('#mentionPop'), el = state.mpTargetEl || $('#cInput'); if (!el) return;
@@ -1003,7 +1013,7 @@ async function uploadTaskImage(thread, file){
     taskRefsOf(thread).push({kind:'img', url:d.url}); renderTaskPrefs(thread);
   } catch(e){ toast('图片上传失败'); }
 }
-function autoGrow(ta){ ta.style.height = 'auto'; ta.style.height = Math.min(150, Math.max(36, ta.scrollHeight)) + 'px'; }
+function autoGrow(ta){ ta.style.height = 'auto'; ta.style.height = Math.min(180, Math.max(66, ta.scrollHeight)) + 'px'; }
 
 async function sendMessage(){
   const body = $('#cInput').value.trim();
