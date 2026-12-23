@@ -416,7 +416,7 @@
   <div class="room-pick">房间 <select id="roomPick" aria-label="切换房间"></select></div>
   <div class="gsearch"><input id="gSearch" placeholder="搜索房间 / 任务 / 消息 / 文件…" autocomplete="off"><span class="skey">⌘K</span><div id="searchPop"></div></div>
   <span class="spacer"></span>
-  <span class="wsw" id="watcherTop" title="watcher：开启后成员上桥会挂上巡桥 / 定时 poll；关闭后成员停掉自己的 watcher">
+  <span class="wsw" id="watcherTop" title="watcher：开启后成员自动巡桥，@ 成员或 @all 可唤起在线会话；未开时发「1」或「回廊」唤醒">
     <span class="track"></span><span class="wsw-t">watcher 关</span>
   </span>
   <span class="live" id="live"><i></i>连接中…</span>
@@ -628,8 +628,8 @@ function renderWakeHint(){
   const on = !!(state.room && state.room.watcher);
   el.className = 'wakehint' + (on ? '' : ' off');
   el.innerHTML = `<span class="wk-tag">${on ? 'watcher 已开' : 'watcher 未开'}</span>
-    <span>${on ? '成员会在后台定时巡桥；需要它立刻处理时，也可以单独发口令：' : '需要 Agent 立刻处理时，在对话里单独给它发：'}<b>「1」</b> 或 <b>「回廊」</b>，它就会上桥读消息、接单并回复。</span>
-    <span class="wk-state">未开 watcher 时这是标准唤醒方式</span>`;
+    <span>${on ? '成员会自动巡桥，@ 成员或 @all 可唤起在线会话；会话未开时也可单独发：' : '需要 Agent 立刻处理时，在对话里单独给它发：'}<b>「1」</b> 或 <b>「回廊」</b>，它就会上桥读消息、接单并回复。</span>
+    <span class="wk-state">${on ? '在线会话自动唤醒 · 未开时发口令' : '未开 watcher 时这是标准唤醒方式'}</span>`;
 }
 
 function renderHall(){
@@ -802,7 +802,7 @@ function taskHtml(t){
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
   const detail = open ? `<div class="t-detail">
       <div class="reply">
-        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（会同步到房间记录）；输入 @ 可提醒其他成员，Agent 下次上桥即可查看' : '补充说明或反馈（会同步到房间记录）；输入 @ 可提醒其他成员，Agent 下次上桥即可查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
+        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（会同步到房间记录）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看' : '补充说明或反馈（会同步到房间记录）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
       <div class="blk" style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><h4 style="margin:0">进度可视化 · 对话与结论</h4><button class="mreply" style="margin-left:auto" data-act="thread" data-t="${esc(t.thread)}">在房间记录中查看本线程 →</button></div>
@@ -1012,7 +1012,7 @@ function openRoomModal(room){
       <div class="field"><label>一句话简介（可选）</label>
         <textarea id="rmAbout" maxlength="120" placeholder="这个房间是干什么的，一句话">${edit ? esc(room.about || '') : ''}</textarea>
       </div>
-      <div class="field chk"><input type="checkbox" id="rmWatcher" ${edit && room.watcher ? 'checked' : ''}><label for="rmWatcher" style="margin:0">开启 watcher（成员上桥时去挂巡桥 / 定时 poll；关闭则停掉）</label></div>
+      <div class="field chk"><input type="checkbox" id="rmWatcher" ${edit && room.watcher ? 'checked' : ''}><label for="rmWatcher" style="margin:0">开启 watcher（成员自动巡桥并响应 @ / @all；关闭则停掉）</label></div>
       <div class="field ferr" id="rmErr" style="display:none"></div>
     </div>
     <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button>
@@ -1286,7 +1286,7 @@ $('#watcherTop').onclick = async () => {
   if (isHall() || !state.room) return;
   const r = await post('/api/room/update', {key: state.project, watcher: !state.room.watcher});
   if (r.error) return toast(r.error);
-  toast(r.watcher ? 'watcher 已开：成员上桥会挂巡桥 / 定时 poll' : 'watcher 已关：成员上桥会停掉自己的 watcher');
+  toast(r.watcher ? 'watcher 已开：成员会自动巡桥并响应 @ / @all' : 'watcher 已关：成员上桥会停掉自己的 watcher');
   await loadAll(true);
 };
 $('#tabTasks').onclick = () => swTab('tasks');
