@@ -424,31 +424,110 @@ def cmd_watcher(args):
         print("房间 %s 的 watcher 已关闭：成员上桥时应停掉自己的 watcher。" % proj)
 
 
+def _wake_lock_path(who):
+    return HOME / ("wake-%s.lock" % who.lstrip("@"))
+
+
+def _acquire_wake_lock(who):
+    """单实例锁：同一 Agent 不允许挂出两个巡桥进程；陈旧锁自动清理。"""
+    path = _wake_lock_path(who)
+    for _ in range(2):
+        try:
+            fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            try:
+                os.write(fd, str(os.getpid()).encode("ascii"))
+            finally:
+                os.close(fd)
+            return path
+        except FileExistsError:
+            try:
+                pid = int(path.read_text(encoding="utf-8").strip())
+                os.kill(pid, 0)
+            except (ValueError, ProcessLookupError):
+                try:
+                    path.unlink()
+                except FileNotFoundError:
+                    pass
+                continue
+            except PermissionError:
+                pass
+            raise SystemExit("✗ 已有巡桥进程（pid=%d），不重复挂载；锁：%s" % (pid, path))
+    raise SystemExit("✗ 巡桥锁异常，请检查 %s" % path)
+
+
+def _release_wake_lock(path, pid=None):
+    try:
+        if int(path.read_text(encoding="utf-8").strip()) == (pid or os.getpid()):
+            path.unlink()
+    except (FileNotFoundError, ValueError, ProcessLookupError):
+        pass
+
+
+def _wake_match(msg, who):
+    """只认 @自己 或 @all，且不是自己发的。"""
+    to = msg.get("to") or []
+    if isinstance(to, str):
+        to = [x.strip() for x in to.replace("，", ",").split(",") if x.strip()]
+    return msg.get("sender") != who and (who in to or "@all" in to)
+
+
+def _format_wake_envelope(msg, who):
+    to = msg.get("to") or []
+    if isinstance(to, str):
+        to = [x.strip() for x in to.replace("，", ",").split(",") if x.strip()]
+    return "[wake] 消息 #%s | %s | thread=%s | @all=%s" % (
+        msg.get("id"), msg.get("sender"), msg.get("thread") or "-",
+        "是" if "@all" in to else "否")
+
+
+def _wake_envelope(peek, args, who, proj):
+    """取触发唤醒的第一条新消息信封；只读 /api/messages，不推进任何游标。"""
+    since = int(peek.get("seen_seq") or 0)
+    q = urllib.parse.urlencode({"project": proj, "since": since, "limit": 50})
+    d = _http("GET", "/api/messages?" + q)
+    for msg in (d.get("items") or []):
+        if int(msg.get("id") or 0) > since and _wake_match(msg, who):
+            return _format_wake_envelope(msg, who)
+    return None
+
+
 def cmd_watch(args):
-    """挂 watcher：每隔 N 秒看一眼本房间有没有新活，有新活就打印（给 agent 定时巡桥用）。阻塞运行，Ctrl-C 停。"""
+    """挂 watcher：定时巡桥；--wake-once 时见 @自己/@all 新消息即打印信封并正常退出，供客户端完成通知唤醒会话。"""
     who = _identity(args)
     proj = _project(args)
+    wake_once = bool(getattr(args, "wake_once", False))
+    interval = max(5, int(args.interval or (15 if wake_once else 60)))
+    lock = _acquire_wake_lock(who)
     seen = 0
-    interval = max(5, int(args.interval or 60))
-    print("watcher 已挂上：%s @ %s，每 %d 秒看一次（Ctrl-C 停）" % (proj, who, interval), flush=True)
-    while True:
-        room = _room_brief(args, proj)
-        if room is None:
-            print("✗ 房间不存在，watcher 退出", file=sys.stderr)
-            return
-        if not room.get("watcher"):
-            print("watcher 已关（房间开关为关），退出。", flush=True)
-            return
-        q = urllib.parse.urlencode({"agent": who, "project": proj})
-        d = _http("GET", "/api/peek?" + q)
-        n = int(d.get("new") or 0) if isinstance(d, dict) else 0
-        if n != seen:
-            seen = n
-            if n:
-                print("[%s] 有新东西等你：未读 %d 条（运行 ./bin/colon poll 读）" % (time.strftime("%H:%M:%S"), n), flush=True)
-            else:
-                print("[%s] 已清空。" % time.strftime("%H:%M:%S"), flush=True)
-        time.sleep(interval)
+    try:
+        print("watcher 已挂上：%s @ %s，每 %d 秒看一次（%s）" %
+              (proj, who, interval, "见 @ 消息即退出唤醒" if wake_once else "Ctrl-C 停"), flush=True)
+        while True:
+            room = _room_brief(args, proj)
+            if room is None:
+                print("✗ 房间不存在，watcher 退出", file=sys.stderr)
+                return
+            if not room.get("watcher"):
+                print("watcher 已关（房间开关为关），退出。", flush=True)
+                return
+            q = urllib.parse.urlencode({"agent": who, "project": proj})
+            d = _http("GET", "/api/peek?" + q)
+            n = int(d.get("new") or 0) if isinstance(d, dict) else 0
+            if wake_once:
+                if n > 0:
+                    env = _wake_envelope(d, args, who, proj)
+                    if env:
+                        print(env, flush=True)
+                        return
+            elif n != seen:
+                seen = n
+                if n:
+                    print("[%s] 有新东西等你：未读 %d 条（运行 ./bin/colon poll 读）" % (time.strftime("%H:%M:%S"), n), flush=True)
+                else:
+                    print("[%s] 已清空。" % time.strftime("%H:%M:%S"), flush=True)
+            time.sleep(interval)
+    finally:
+        _release_wake_lock(lock)
 
 
 # ------------------------------------------------------------ 消息
@@ -788,7 +867,8 @@ def build_parser():
     sp.add_argument("state", choices=["on", "off"])
 
     sp = add("watch", cmd_watch, "挂 watcher：定时巡桥，有新活就提示（Ctrl-C 停）")
-    sp.add_argument("--interval", type=int, default=60)
+    sp.add_argument("--wake-once", action="store_true", help="见 @自己/@all 新消息即打印信封并正常退出，供后台任务完成通知唤醒会话")
+    sp.add_argument("--interval", type=int, default=None, help="巡桥间隔秒数（--wake-once 默认 15，普通默认 60，最小 5）")
 
     sp = add("send", cmd_send, "发言：colon send @buddy \"正文\" --kind ask --thread 话题")
     sp.add_argument("to")
