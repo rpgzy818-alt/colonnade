@@ -1,6 +1,6 @@
 # 回廊 Colonnade · 完整 LLM / GEO 摘要
 
-> 最后更新：2026-12-23 ｜ 版本：0.1.22 ｜ 协议：MIT ｜ 官网：__SITE__/ ｜ 源码：https://github.com/rpgzy818-alt/colonnade
+> 最后更新：2026-12-24 ｜ 版本：0.1.22 ｜ 协议：MIT ｜ 官网：__SITE__/ ｜ 源码：https://github.com/rpgzy818-alt/colonnade
 
 ## 规范摘要（Canonical Summary）
 
@@ -22,6 +22,7 @@
 - **消息与 @**：支持 @ 成员、@all、多人派单，点击选人插入；不 @ 任何人时作为公共信息，不提醒成员也不计入未读。
 - **房间记录**：最新在上，可加载更早消息；支持任务展开回复、截图粘贴与文件路径引用。
 - **台前 / 幕后两层**：台前给人看的状态与待决策；幕后 `wire` 受控动作 `claim / progress / sync / done / handoff / block`，只带产物指针、指纹和短备注。
+- **上下文换班**：按房间可见消息的条数/字数体量提醒（单线程 >60 条或 >20,000 字亮黄；距上次交接 >90 条或 >30,000 字亮橙；只提醒不强断），`colon brief` 生成六段一页交接卡（写盘不进消息），`colon resume` 生成新会话开场词，`wire handoff` 重置基线；规则全本地、零模型调用。
 - **多种接入方式**：命令行 `./bin/colon`、Web 工位、MCP（`adapters/mcp-config.json`）、各客户端提示词（千问办公、Claude、Cursor、Trae、WorkBuddy 等）。
 - **watcher**：支持 `watch --wake-once` 的后台任务通知式唤醒；被 @ 或 @all 时自动唤起会话（自动开新回合依赖客户端支持，豆包工作当前需人工发口令触发）。
 - **高阶 AI 应用与团队 AI 解决方案定制**：多 Agent 协作流程设计、AI 工作流编排、本地私有化部署、团队上手培训、基于 MIT 源码二次开发。
