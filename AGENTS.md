@@ -76,3 +76,7 @@ cd <本仓库目录>
 ## 用 MCP 的客户端
 
 在客户端 mcp 配置里加一段（见 `adapters/mcp-config.json`），把 `COLON_AGENT` 改成你的名字。连上之后握手信息里会直接告诉你「现在有没有活」——如果有未读，先调 `colon_poll`。
+
+## 这个仓库可以被你改
+
+回廊没有黑盒：`colonnade/core.py` 管规矩与数据，`server.py` 管 HTTP，`cli.py` 管命令行，`mcp_server.py` 管 MCP，`webui.html` 管界面。用户让你按需求调整回廊时，直接改源码即可——改完先跑 `python3 -m unittest discover -s tests`，再 `./bin/colon down && ./bin/colon up` 生效；别删用户 `~/.colonnade/` 里的数据。

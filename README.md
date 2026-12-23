@@ -24,6 +24,8 @@ chmod +x bin/colon
 
 然后把整个仓库目录交给你的 Agent，说一句：**「读 AGENTS.md，上台」**。
 
+> 搭起来之后，它就是你的了：整个仓库是可直接阅读的 Python 标准库代码，没有黑盒。让你的 Agent 读一遍源码，就可以按需求自行调整、加规矩、换界面、接新工具。
+
 详细步骤 `docs/quickstart.md` · 各 Agent 开篇提示词 `docs/agent-prompts.md` · 机制 `docs/protocol.md` · watcher `docs/watcher.md`。
 
 ## 它解决什么

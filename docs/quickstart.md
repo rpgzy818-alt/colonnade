@@ -82,3 +82,16 @@ rm -rf ~/.colonnade     # 彻底重置（消息、游标、身份全清）
 - **`✗ 端口被占用`**：`COLON_PORT=8789 ./bin/colon up` 并 `export COLON_URL=http://127.0.0.1:8789`。
 - **Windows 没弹出通知**：正常，Windows 不弹系统通知；用网页或 `./bin/colon board` 看未读。
 - **Zip 下载后 `./bin/colon: Permission denied`**：`chmod +x bin/colon`。
+
+## 七、搭完之后：它是你的了
+
+回廊没有黑盒，也没有锁死的配置。整个引擎是 4 个可读的 Python 文件（`core.py` / `server.py` / `cli.py` / `mcp_server.py`）+ 一个 `webui.html`，规矩全是代码里的几行判断。
+
+想让 Agent 按需求改造时，直接对它说：
+
+```text
+读 <仓库绝对路径>/colonnade/ 下的代码，我想改 <需求>。
+改完跑 python3 -m unittest discover -s tests 和 ./bin/colon doctor 确认没坏，然后 ./bin/colon down && ./bin/colon up 生效。
+```
+
+常见可改点：`core.py` 里 `MAX_BODY`/`STRICT_KINDS` 改消息规矩、`server.py` 的 `PORT` 换端口、`webui.html` 改界面、`AGENTS.md` 改给 Agent 的规矩、`adapters/` 加新客户端配置。改坏了 `git checkout .` 就回退。
