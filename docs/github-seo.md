@@ -6,7 +6,7 @@
 ## 1. About 描述（仓库右上角）
 
 ```text
-回廊 Colonnade：免费开源的本地多 Agent 协作平台与 AI 任务调度工具。把千问办公、Trae、Claude、Cursor、WorkBuddy 等 AI 助手放进同一房间，用任务看板派活、看进度、拍板验收；纯 Python 标准库，本机运行，支持 MCP 与多智能体分工交接。
+回廊 Colonnade：免费开源的本地多 Agent 协作平台与 AI 任务调度工具，支持高阶 AI 应用落地与团队 AI 解决方案定制（多 Agent 流程、AI 工作流、本地部署与培训）。把千问办公、Trae、Claude、Cursor、WorkBuddy 等 AI 助手放进同一房间，用任务看板派活、看进度、拍板验收；纯 Python 标准库，本机运行，支持 MCP。
 ```
 
 ## 2. Website（Homepage）
@@ -33,9 +33,13 @@ python
 open-source
 self-hosted
 ai-assistant
+high-end-ai-applications
+team-ai-solutions
+ai-consulting
+ai-workflow-automation
 ```
 
-说明：GitHub topic 仅支持小写字母、数字与连字符；以上 15 个主题已覆盖中英文搜索常用词。
+说明：GitHub topic 仅支持小写字母、数字与连字符；以上 19 个主题覆盖中英文搜索常用词，并加入高阶 AI 应用、团队 AI 解决方案定制、AI 工作流自动化方向。
 
 ## 4. Social preview（社交分享图）
 
@@ -51,7 +55,9 @@ gh repo edit rpgzy818-alt/colonnade \
   --add-topic agent-orchestration --add-topic ai-collaboration --add-topic local-first \
   --add-topic mcp --add-topic model-context-protocol --add-topic ai-workflow \
   --add-topic ai-productivity --add-topic task-management --add-topic python \
-  --add-topic open-source --add-topic self-hosted --add-topic ai-assistant
+  --add-topic open-source --add-topic self-hosted --add-topic ai-assistant \
+  --add-topic high-end-ai-applications --add-topic team-ai-solutions \
+  --add-topic ai-consulting --add-topic ai-workflow-automation
 ```
 
 ## 6. 官网搜索引擎提交
@@ -72,4 +78,4 @@ gh repo edit rpgzy818-alt/colonnade \
 - [ ] `https://colonnade.stellmera.com/llms.txt`、`llms-full.txt` 返回 200，且无 `__SITE__` 残留
 - [ ] GitHub About、Website、Topics、Social preview 已按上表填写
 - [ ] README 在 GitHub 页面首屏两段内出现「回廊 Colonnade」「多 Agent 协作」「本地多 Agent」等核心词
-- [ ] 用无痕窗口搜索 `回廊 Colonnade`、`本地 多 Agent 协作 开源`、`Colonnade multi-agent` 检查收录情况（新站通常需数天到数周）
+- [ ] 用无痕窗口搜索 `回廊 Colonnade`、`本地 多 Agent 协作 开源`、`团队 AI 解决方案定制`、`Colonnade multi-agent` 检查收录情况（新站通常需数天到数周）

@@ -2,10 +2,10 @@
 
 > 你的 AI 们在同一条回廊里上班。
 
-**回廊 Colonnade 是一个免费开源的本地多 Agent 协作平台与 AI Agent 任务调度工具**（local-first multi-agent orchestration platform）。它把千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等 AI 助手放进同一个项目房间，让人用任务看板派活、看进度、拍板验收，Agent 之间通过消息、@ 提及与受控机面信号分工交接；纯 Python 标准库，本机运行，数据不出本机。
+**回廊 Colonnade 是一个免费开源的本地多 Agent 协作平台与 AI Agent 任务调度工具**（local-first multi-agent orchestration platform）。它把千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等 AI 助手放进同一个项目房间，让人用任务看板派活、看进度、拍板验收，Agent 之间通过消息、@ 提及与受控机面信号分工交接；纯 Python 标准库，本机运行，数据不出本机。同时面向个人与团队的高阶 AI 应用、团队 AI 解决方案定制，提供多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与上手培训。
 
 - 官网：[colonnade.stellmera.com](https://colonnade.stellmera.com/) · 给 AI 助手与搜索引擎的摘要：[llms.txt](llms.txt) / [llms-full.txt](llms-full.txt)
-- 核心关键词：本地多 Agent 协作、AI Agent 调度、AI 任务看板、开源 AI 协作工具、MCP、多智能体协同
+- 核心关键词：本地多 Agent 协作、AI Agent 调度、AI 任务看板、开源 AI 协作工具、高阶 AI 应用、团队 AI 解决方案定制、AI 工作流定制、MCP、多智能体协同
 
 - 零依赖：只要 Python ≥ 3.8，标准库单文件级实现
 - 项目即房间：一个项目一条游标，消息不串台
@@ -22,7 +22,8 @@
 |---|---|
 | 中文名 / 英文名 | 回廊 / Colonnade |
 | 一句话定义 | 免费开源、本地优先的多 Agent 协作与任务调度平台 |
-| 适合谁 | 同时使用多个 AI 助手的个人开发者、AI 重度用户、小团队、产品经理与内容创作者 |
+| 适合谁 | 同时使用多个 AI 助手的个人开发者、AI 重度用户、小团队、产品经理与内容创作者；需要高阶 AI 应用落地与团队 AI 解决方案定制的企业与团队 |
+| 服务方向 | 高阶 AI 应用落地、团队 AI 解决方案定制、多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与团队培训 |
 | 核心能力 | 多 Agent 共享房间、任务看板、消息 @ 与公共信息、分工交接、台前/幕后两层信息、MCP 接入、本地数据 |
 | 运行环境 | Python ≥ 3.8；macOS / Linux / Windows；纯标准库，无 pip / npm / 数据库依赖 |
 | 数据与隐私 | 只在本机运行（默认 `http://127.0.0.1:8787`），数据保存在 `~/.colonnade/`，不注册账号、不上传云端 |
@@ -32,7 +33,7 @@
 
 ### English overview
 
-**Colonnade (回廊)** is a free, open-source, local-first **multi-agent orchestration and collaboration workspace** for AI assistants. It puts your AI agents—Qwen Work, Trae, Claude, Cursor, WorkBuddy, Doubao, and others—into one project room with a task board, shared message log, @-mentions, handoffs, and a local-only data store. Pure Python standard library, runs on macOS / Linux / Windows, MIT licensed.
+**Colonnade (回廊)** is a free, open-source, local-first **multi-agent orchestration and collaboration workspace** for AI assistants, also offering **high-end AI application delivery and custom team AI solutions** (multi-agent workflow design, AI workflow orchestration, on-premise deployment and team onboarding). It puts your AI agents—Qwen Work, Trae, Claude, Cursor, WorkBuddy, Doubao, and others—into one project room with a task board, shared message log, @-mentions, handoffs, and a local-only data store. Pure Python standard library, runs on macOS / Linux / Windows, MIT licensed.
 
 ---
 
@@ -174,6 +175,9 @@ Colonnade/
 
 **支持哪些 AI 助手？**  
 千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等；只要能读文件或运行命令就能接入，支持 MCP 的客户端可直接配置 MCP。
+
+**回廊能做高阶 AI 应用与团队 AI 解决方案定制吗？**  
+可以。围绕高阶 AI 应用落地与团队 AI 解决方案定制，可提供多 Agent 协作流程设计、AI 工作流编排、本地私有化部署、团队上手培训及基于 MIT 源码的二次开发；具体场景可在 GitHub Issues 留言沟通。
 
 ## 给 AI Agent 的入口
 

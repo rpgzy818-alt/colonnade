@@ -2,10 +2,27 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+(function () {
+  function toTop() {
+    if (location.hash) return;
+    var html = document.documentElement;
+    var prev = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    window.scrollTo(0, 0);
+    html.style.scrollBehavior = prev;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', toTop, { once: true });
+  else toTop();
+  window.addEventListener('load', toTop, { once: true });
+  window.addEventListener('pageshow', toTop);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>回廊 Colonnade｜开源本地多Agent协作工具</title>
-<meta name="description" content="回廊 Colonnade：免费开源的本地多 Agent 协作与任务调度工具，把多个 AI 助手放进同一房间派活、看进度、拍板验收，数据只在本机。">
-<meta name="keywords" content="回廊,Colonnade,多Agent协作,本地AI调度,开源AI工具">
+<title>回廊 Colonnade｜开源多Agent协作与团队AI定制</title>
+<meta name="description" content="回廊 Colonnade：开源免费的多 Agent 协作平台，覆盖高阶 AI 应用与团队 AI 解决方案定制，多 AI 助手同屋派活、看进度、拍板验收。">
+<meta name="keywords" content="回廊,Colonnade,多Agent协作,团队AI解决方案,高阶AI应用">
 <meta name="author" content="北京银海星遥科技有限公司 (StellMera)">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="googlebot" content="index,follow,max-image-preview:large">
@@ -20,7 +37,7 @@
 <meta property="og:site_name" content="回廊 Colonnade">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="回廊 Colonnade · 你的 AI 们，在同一条回廊里上班">
-<meta property="og:description" content="免费开源的本机多 Agent 协作工具：把多个 AI 助手放进同一房间派活、看进度、拍板验收，约 2 分钟装好。">
+<meta property="og:description" content="开源免费的多 Agent 协作平台，覆盖高阶 AI 应用与团队 AI 解决方案定制：多 AI 助手同屋派活、看进度、拍板验收，约 2 分钟装好。">
 <meta property="og:url" content="__SITE__/">
 <meta property="og:image" content="__SITE__/assets/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -28,7 +45,7 @@
 <meta property="og:image:alt" content="回廊 Colonnade 官网首屏：开源本地多 Agent 协作工具">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="回廊 Colonnade · 你的 AI 们，在同一条回廊里上班">
-<meta name="twitter:description" content="免费开源的本机多 Agent 协作工具：把多个 AI 助手放进同一房间派活、看进度、拍板验收，约 2 分钟装好。">
+<meta name="twitter:description" content="开源免费的多 Agent 协作平台，覆盖高阶 AI 应用与团队 AI 解决方案定制：多 AI 助手同屋派活、看进度、拍板验收，约 2 分钟装好。">
 <meta name="twitter:image" content="__SITE__/assets/og.jpg">
 <meta name="twitter:image:alt" content="回廊 Colonnade 官网首屏：开源本地多 Agent 协作工具">
 <meta name="theme-color" content="#0B7A63">
@@ -47,7 +64,7 @@
         "Colonnade",
         "回廊"
       ],
-      "description": "回廊 Colonnade：免费开源的本地多 Agent 协作与任务调度工具，把多个 AI 助手放进同一房间派活、看进度、拍板验收，数据只在本机。",
+      "description": "回廊 Colonnade：开源免费的多 Agent 协作平台，覆盖高阶 AI 应用与团队 AI 解决方案定制，多 AI 助手同屋派活、看进度、拍板验收。",
       "inLanguage": "zh-CN",
       "publisher": {
         "@id": "__SITE__/#organization"
@@ -73,7 +90,7 @@
         "Colonnade",
         "回廊"
       ],
-      "description": "回廊 Colonnade：免费开源的本地多 Agent 协作与任务调度工具，把多个 AI 助手放进同一房间派活、看进度、拍板验收，数据只在本机。",
+      "description": "回廊 Colonnade：开源免费的多 Agent 协作平台，覆盖高阶 AI 应用与团队 AI 解决方案定制，多 AI 助手同屋派活、看进度、拍板验收。",
       "url": "__SITE__/",
       "downloadUrl": "https://github.com/rpgzy818-alt/colonnade",
       "codeRepository": "https://github.com/rpgzy818-alt/colonnade",
@@ -85,7 +102,7 @@
       "isAccessibleForFree": true,
       "license": "https://opensource.org/licenses/MIT",
       "programmingLanguage": "Python",
-      "keywords": "回廊,Colonnade,多Agent协作,本地AI调度,开源AI工具",
+      "keywords": "回廊,Colonnade,多Agent协作,团队AI解决方案,高阶AI应用",
       "screenshot": [
         "__SITE__/assets/og.jpg",
         "__SITE__/assets/ui.jpg"
@@ -98,11 +115,14 @@
         "台前 / 幕后两层信息（看板与 wire 机面信号）",
         "MCP 接入与多客户端适配",
         "纯 Python 标准库、本机运行、数据不上云端",
-        "MIT 开源协议、一键复制给 Agent 自动安装"
+        "MIT 开源协议、一键复制给 Agent 自动安装",
+        "高阶 AI 应用落地与团队 AI 解决方案定制",
+        "多 Agent 协作流程设计、AI 工作流编排与本地私有化部署",
+        "面向团队的 AI 应用咨询、定制开发与上手培训"
       ],
       "audience": {
         "@type": "Audience",
-        "audienceType": "AI 重度用户、独立开发者、小团队、产品经理与内容创作者"
+        "audienceType": "AI 重度用户、独立开发者、小团队、产品经理与内容创作者，以及需要落地高阶 AI 应用与定制团队 AI 解决方案的企业和团队"
       },
       "offers": {
         "@type": "Offer",
@@ -159,6 +179,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "任何能读文件或运行命令的 AI 助手都能接入，包括千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等；支持 MCP 的客户端可按 adapters/mcp-config.json 接入。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "回廊能做高阶 AI 应用与团队 AI 解决方案定制吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。围绕高阶 AI 应用落地与团队 AI 解决方案定制，回廊可提供多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与团队上手培训，也支持基于 MIT 开源代码二次开发；具体场景可在 GitHub Issues 留言沟通。"
           }
         }
       ]
@@ -763,6 +791,7 @@ cd Colonnade
         <span>所有记录只放在你自己的电脑里（<code>~/.colonnade</code>），删掉这个文件夹就等于彻底卸载。</span>
       </div>
     </div>
+    <p class="lead" style="margin:22px auto 4px;max-width:58em">也面向正在落地 <b>高阶 AI 应用</b>、需要 <b>团队 AI 解决方案定制</b> 的团队：从多 Agent 协作流程设计、AI 工作流编排，到本地私有化部署与团队上手培训，可结合业务场景一起定制，也欢迎基于 MIT 源码二次开发。</p>
     <div class="know">
       <div><i>兼容</i><span><b>不挑 AI</b>：Claude Code、Codex、Cursor、Trae、千问办公、WorkBuddy、百度搭子、小浣熊——任何能读文件、能跑命令的 AI 都能上台；支持 MCP 的客户端还能免配置接入。</span></div>
       <div><i>说明</i><span><b>开工由你喊一声「上台」</b>：AI 收到消息后，等你一句话就开始干活；支持自动触发的客户端也可以直接开跑。它是工位，方向盘在你手里。</span></div>
