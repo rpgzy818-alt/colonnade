@@ -539,8 +539,9 @@ def cmd_watch(args):
 
 def cmd_send(args):
     who = _identity(args)
+    thread = getattr(args, "task", None) or args.thread
     payload = {"sender": who, "to": args.to, "body": args.body, "kind": args.kind,
-               "thread": args.thread, "project": _project(args), "force": args.force}
+               "thread": thread, "project": _project(args), "force": args.force}
     if args.refs:
         payload["refs"] = [x.strip() for x in args.refs.replace("，", ",").split(",") if x.strip()]
     if args.summary:
@@ -693,19 +694,49 @@ STATUS_ICON = {"waiting": "◆", "review": "◐", "blocked": "■", "doing": "�
 def cmd_task(args):
     project = _project(args)
     if args.action == "list":
-        d = _http("GET", "/api/tasks?project=" + urllib.parse.quote(project))
+        q = {"project": project}
+        if getattr(args, "sort", None):
+            q["sort"] = args.sort
+        d = _http("GET", "/api/tasks?" + urllib.parse.urlencode(q))
         _die_if_error(d)
         st = d["stats"]
         print("▌%s · %d 件事  ●进行中 %d  ◆待你决策 %d  ◐待验收 %d  ■受阻 %d  ○待接单 %d  ✓已完成 %d" %
               (project, d["total"], st["doing"], st["waiting"], st.get("review", 0), st["blocked"], st["todo"], st["done"]))
         for t in d["tasks"]:
-            print("%s [%s] %s  → %s" % (STATUS_ICON.get(t["status"], "·"), t["status_label"],
-                                         t["title"], t["owner"] or "—"))
+            tag = ("$%s" % t["task_id"]) if t.get("task_id") else "$?"
+            print("%s %s [%s] [%s] %s  → %s" %
+                  (STATUS_ICON.get(t["status"], "·"), tag, t.get("priority") or "P2",
+                   t["status_label"], t["title"], t["owner"] or "—"))
             print("     %s" % t["next"])
             if t.get("latest_text"):
                 print("     最近：%s（%s）" % (_short(t["latest_text"], 64), (t["latest_ts"] or "")[5:16]))
         if not d["tasks"]:
             print("还没有事。用 colon task new \"标题\" --to @claude 派一件。")
+        return
+    if args.action in ("priority", "rank"):
+        ref, val = args.arg, getattr(args, "arg2", None)
+        if not ref or val is None:
+            print("用法：colon task %s <$12|thread> <%s>" %
+                  (args.action, "P0..P3" if args.action == "priority" else "整数"), file=sys.stderr)
+            raise SystemExit(2)
+        payload = {"ref": ref, "project": project,
+                   "actor": _identity(args, required=False) or core.RESERVED_HUMAN}
+        if args.action == "priority":
+            payload["priority"] = val
+        else:
+            try:
+                payload["rank"] = int(val)
+            except ValueError:
+                print("✗ rank 必须是整数：%s" % val, file=sys.stderr)
+                raise SystemExit(2)
+        if getattr(args, "version", None) is not None:
+            payload["expected_version"] = args.version
+        r = _http("POST", "/api/task/meta", payload)
+        _die_if_error(r)
+        tk = r.get("task") or {}
+        print("已更新 $%s「%s」：%s → P=%s rank=%s v%s" %
+              (tk.get("task_id"), tk.get("thread"), ",".join(r.get("changed") or []) or "无变化",
+               tk.get("priority"), tk.get("rank"), tk.get("version")))
         return
     if args.action == "new":
         who = _identity(args, required=False)
@@ -879,7 +910,8 @@ def build_parser():
     sp.add_argument("to")
     sp.add_argument("body")
     sp.add_argument("--kind", default="say", choices=list(core.KINDS))
-    sp.add_argument("--thread")
+    sp.add_argument("--thread", help="话题 thread；写 $12 也会解析成规范 thread")
+    sp.add_argument("--task", help="任务号别名（如 $12），与 --thread 等效；未知任务报错不新建")
     sp.add_argument("--refs", help="图片路径，逗号分隔")
     sp.add_argument("--summary")
     sp.add_argument("--force", action="store_true", help="跳过长度/指针校验")
@@ -906,9 +938,12 @@ def build_parser():
     sp = add("resolve", cmd_resolve, "把某条 ask 标为已答复")
     sp.add_argument("id", type=int)
 
-    sp = add("task", cmd_task, "人面看板：task list / new / done / reopen / nudge")
-    sp.add_argument("action", choices=["list", "new", "done", "reopen", "nudge"])
-    sp.add_argument("arg", nargs="?", help="new: 标题；done/nudge: thread")
+    sp = add("task", cmd_task, "人面看板：task list [--sort] / new / done / reopen / nudge / priority / rank")
+    sp.add_argument("action", choices=["list", "new", "done", "reopen", "nudge", "priority", "rank"])
+    sp.add_argument("arg", nargs="?", help="new: 标题；done/nudge/priority/rank: thread 或 $12")
+    sp.add_argument("arg2", nargs="?", help="priority: P0..P3；rank: 整数")
+    sp.add_argument("--sort", choices=["latest", "priority", "manual"], help="task list 排序模式")
+    sp.add_argument("--version", type=int, help="priority/rank 乐观锁：带上看到的 version")
     sp.add_argument("--to", help="派给谁，如 @claude")
     sp.add_argument("--detail", help="补充说明（可选）")
     sp.add_argument("--ref", help="参考指针，如 方案.md:12")

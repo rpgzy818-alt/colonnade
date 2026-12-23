@@ -170,6 +170,32 @@ CREATE TABLE IF NOT EXISTS task_closed (
   closed_at  TEXT,
   PRIMARY KEY (project_id, thread)
 );
+
+-- 任务元数据：任务号 $N、优先级、手动排序（与消息表解耦，变动只写审计不进消息时间线）
+CREATE TABLE IF NOT EXISTS task_meta (
+  project_id INTEGER NOT NULL,
+  thread     TEXT NOT NULL,
+  task_id    INTEGER NOT NULL,
+  priority   TEXT NOT NULL DEFAULT 'P2',
+  rank       INTEGER NOT NULL DEFAULT 0,
+  updated_by TEXT,
+  updated_at TEXT,
+  version    INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, thread),
+  UNIQUE (project_id, task_id)
+);
+CREATE TABLE IF NOT EXISTS task_meta_audit (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts         TEXT NOT NULL,
+  project_id INTEGER NOT NULL,
+  task_id    INTEGER,
+  thread     TEXT,
+  field      TEXT NOT NULL,
+  old        TEXT,
+  new        TEXT,
+  actor      TEXT
+);
 """
 
 
@@ -447,6 +473,16 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
     if kind not in KINDS:
         kind = "say"
     thread = (thread or "").strip() or None
+    # $12 别名：解析成本项目的规范 thread；未知/跨房间直接报错，不新建线程
+    if thread and re.match(r"^\$\d+$", thread):
+        conn_t = connect()
+        try:
+            pid_t = _pid(conn_t, project)
+            _sync_task_meta(conn_t, pid_t)
+            thread = _resolve_task_ref(conn_t, pid_t, thread)["thread"]
+            conn_t.commit()
+        finally:
+            conn_t.close()
     # 墙上的规矩约束 AI，不刁难人：@human 派活/回话不要求指针与 thread
     if sender == RESERVED_HUMAN and not force:
         force = True
@@ -473,12 +509,15 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
              int(bool(needs_reply)), "open", json.dumps(m, ensure_ascii=False) if m else None),
         )
         new_id = cur.lastrowid
+        if thread:
+            _sync_task_meta(conn, pid)  # 新 thread 首次出现即分配 $任务号；幂等
         resolved = 0
         # 实践规则：人在某个 thread 里回了话，就视为已经答复了这件事里等他的 ask（待你拍板随之结清）
+        # 注意排除本条新消息：否则 to 里带 @human 的派单 ask 会把自己标成 answered
         if sender == RESERVED_HUMAN and thread:
             cur2 = conn.execute(
-                "UPDATE messages SET state='answered' WHERE project_id=? AND thread=? AND needs_reply=1 AND state='open' AND to_json LIKE '%\"@human\"%'",
-                (pid, thread))
+                "UPDATE messages SET state='answered' WHERE project_id=? AND thread=? AND needs_reply=1 AND state='open' AND to_json LIKE '%\"@human\"%' AND id != ?",
+                (pid, thread, new_id))
             resolved = cur2.rowcount
         conn.commit()
     finally:
@@ -895,7 +934,161 @@ def _parse_ts(t):
         return None
 
 
-def tasks(project="default"):
+# ---------------------------------------------------------------- 任务元数据（$任务号 / 优先级 / 排序）
+
+PRIORITIES = ("P0", "P1", "P2", "P3")
+TASK_SORTS = ("latest", "priority", "manual")
+_PRIORITY_ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+_TASK_TABLES_SQL = (
+    """CREATE TABLE IF NOT EXISTS task_meta (
+      project_id INTEGER NOT NULL, thread TEXT NOT NULL, task_id INTEGER NOT NULL,
+      priority TEXT NOT NULL DEFAULT 'P2', rank INTEGER NOT NULL DEFAULT 0,
+      updated_by TEXT, updated_at TEXT, version INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL, PRIMARY KEY (project_id, thread), UNIQUE (project_id, task_id))""",
+    """CREATE TABLE IF NOT EXISTS task_meta_audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, project_id INTEGER NOT NULL,
+      task_id INTEGER, thread TEXT, field TEXT NOT NULL, old TEXT, new TEXT, actor TEXT)""",
+)
+
+
+def _norm_thread(thread):
+    """thread 规范形：单行化、去首尾空白；空串视为 None。"""
+    return " ".join((thread or "").split()) or None
+
+
+def _ensure_task_tables(conn):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_meta'").fetchone():
+        for sql in _TASK_TABLES_SQL:
+            conn.execute(sql)
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_meta_audit'").fetchone():
+        conn.execute(_TASK_TABLES_SQL[1])
+
+
+def _discover_threads(conn, pid):
+    """本房间出现过的 thread，按首次出现顺序（消息优先，其次机面信号）。"""
+    out = []
+    for r in conn.execute(
+            "SELECT thread, MIN(id) AS first FROM messages WHERE project_id=? AND thread IS NOT NULL "
+            "AND trim(thread)!='' GROUP BY thread ORDER BY first", (pid,)).fetchall():
+        if r["thread"] not in out:
+            out.append(r["thread"])
+    for r in conn.execute(
+            "SELECT thread, MIN(id) AS first FROM wire WHERE project_id=? AND thread IS NOT NULL "
+            "AND trim(thread)!='' GROUP BY thread ORDER BY first", (pid,)).fetchall():
+        if r["thread"] not in out:
+            out.append(r["thread"])
+    return out
+
+
+def _sync_task_meta(conn, pid):
+    """幂等分配任务号：thread 首次出现时拿 $task_id（max+1，不复用），默认 P2、rank 步长 1000。"""
+    _ensure_task_tables(conn)
+    rows = {r["thread"]: dict(r) for r in conn.execute(
+        "SELECT * FROM task_meta WHERE project_id=?", (pid,)).fetchall()}
+    nid = conn.execute("SELECT COALESCE(MAX(task_id),0)+1 FROM task_meta WHERE project_id=?",
+                       (pid,)).fetchone()[0]
+    nrank = conn.execute("SELECT COALESCE(MAX(rank),0)+1000 FROM task_meta WHERE project_id=?",
+                         (pid,)).fetchone()[0]
+    for t in _discover_threads(conn, pid):
+        if t in rows:
+            continue
+        ts = now_str()
+        conn.execute(
+            "INSERT INTO task_meta(project_id,thread,task_id,priority,rank,version,created_at) "
+            "VALUES(?,?,?,?,?,?,?)", (pid, t, nid, "P2", nrank, 1, ts))
+        rows[t] = {"project_id": pid, "thread": t, "task_id": nid, "priority": "P2",
+                   "rank": nrank, "updated_by": None, "updated_at": None, "version": 1,
+                   "created_at": ts}
+        nid += 1
+        nrank += 1000
+    return rows
+
+
+def _resolve_task_ref(conn, pid, ref):
+    """把 $12 或 thread 解析成 task_meta 行；未知/跨房间报错，绝不新建。"""
+    ref = (ref or "").strip()
+    if not ref:
+        raise RuleError("task_not_found", "要给任务号或 thread",
+                        "看板上任务显示为 $12 · 标题，直接传 $12 或 thread")
+    if ref.startswith("$"):
+        num = ref[1:].strip()
+        if not num.isdigit():
+            raise RuleError("task_not_found", "任务号格式是 $12", "例如：task priority $12 P0")
+        row = conn.execute("SELECT * FROM task_meta WHERE project_id=? AND task_id=?",
+                           (pid, int(num))).fetchone()
+        if not row:
+            raise RuleError("task_not_found", "本房间没有任务 %s" % ref,
+                            "先 colon task list 看当前任务号")
+        return dict(row)
+    row = conn.execute("SELECT * FROM task_meta WHERE project_id=? AND thread=?",
+                       (pid, ref)).fetchone()
+    if not row:
+        raise RuleError("task_not_found", "本房间没有这个任务：%s" % ref,
+                        "回复任务请用 $任务号 或看板复制的 thread，不要手写截断标题")
+    return dict(row)
+
+
+def set_task_meta(project="default", ref="", priority=None, rank=None,
+                  expected_version=None, actor=None):
+    """改任务优先级 / 手动排序值；带 expected_version 做乐观锁，变更只写审计不进消息时间线。"""
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        _sync_task_meta(conn, pid)
+        row = _resolve_task_ref(conn, pid, ref)
+        changes = []
+        if priority is not None:
+            p = str(priority).strip().upper()
+            if p not in PRIORITIES:
+                raise RuleError("bad_priority", "优先级只能是 P0 / P1 / P2 / P3：%s" % priority,
+                                "P0 最高，P3 最低；默认 P2")
+            if p != row["priority"]:
+                changes.append(("priority", row["priority"], p))
+                row["priority"] = p
+        if rank is not None:
+            try:
+                rk = int(rank)
+            except (TypeError, ValueError):
+                raise RuleError("bad_rank", "rank 必须是整数：%s" % rank, "手动排序值，步长 1000")
+            if rk != row["rank"]:
+                changes.append(("rank", str(row["rank"]), str(rk)))
+                row["rank"] = rk
+        if expected_version is not None:
+            try:
+                ev = int(expected_version)
+            except (TypeError, ValueError):
+                raise RuleError("conflict", "expected_version 必须是整数")
+            if ev != int(row["version"]):
+                raise RuleError("conflict", "任务 $%d 已被改动（当前 v%d，你带的是 v%s）" %
+                                (row["task_id"], row["version"], expected_version),
+                                "刷新看板拿到最新 version 再改")
+        if changes:
+            who = actor or RESERVED_HUMAN
+            ts = now_str()
+            conn.execute(
+                "UPDATE task_meta SET priority=?, rank=?, updated_by=?, updated_at=?, "
+                "version=version+1 WHERE project_id=? AND thread=?",
+                (row["priority"], row["rank"], who, ts, pid, row["thread"]))
+            for field, old, new in changes:
+                conn.execute(
+                    "INSERT INTO task_meta_audit(ts, project_id, task_id, thread, field, old, new, actor) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    (ts, pid, row["task_id"], row["thread"], field, old, new, who))
+            row["version"] += 1
+            row["updated_by"] = who
+            row["updated_at"] = ts
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "task": row, "changed": [c[0] for c in changes]}
+
+
+def _ts_key(x):
+    t = _parse_ts(x.get("latest_ts")) if x.get("latest_ts") else None
+    return t.timestamp() if t else 0
+
+
+def tasks(project="default", sort="latest"):
     """把消息和机面信号按「一件事」（thread）聚合成人能看懂的卡片。
 
     状态机（从证据推，不靠人手工维护）：
@@ -914,6 +1107,11 @@ def tasks(project="default"):
             "SELECT * FROM wire WHERE project_id=? ORDER BY id ASC", (pid,)).fetchall()]
         closed = {r["thread"]: dict(r) for r in conn.execute(
             "SELECT thread, closed_by, closed_at FROM task_closed WHERE project_id=?", (pid,)).fetchall()}
+        _sync_task_meta(conn, pid)
+        meta = {r["thread"]: dict(r) for r in conn.execute(
+            "SELECT thread, task_id, priority, rank, version, updated_by, updated_at "
+            "FROM task_meta WHERE project_id=?", (pid,)).fetchall()}
+        conn.commit()
     finally:
         conn.close()
 
@@ -1042,8 +1240,12 @@ def tasks(project="default"):
             actions = []
 
         stats[status] += 1
+        mt = meta.get(t) or {}
         out.append({
             "thread": t, "title": t,
+            "task_id": mt.get("task_id"), "priority": mt.get("priority", "P2"),
+            "rank": mt.get("rank", 0), "version": mt.get("version", 1),
+            "updated_by": mt.get("updated_by"), "updated_at": mt.get("updated_at"),
             "status": status, "status_label": STATUS_LABEL[status],
             "owner": owner, "overdue": overdue,
             "ask_ids": [m["id"] for m in open_asks],
@@ -1059,28 +1261,41 @@ def tasks(project="default"):
             "messages": ms, "wires": ws,
         })
 
-    # 任务看板按最新动态时间倒序（最新处理的在最上面），时间相同再按消息/信号序号倒序
-    def _ts_key(x):
-        t = _parse_ts(x.get("latest_ts")) if x.get("latest_ts") else None
-        return t.timestamp() if t else 0
-    out.sort(key=lambda x: (-_ts_key(x), -x.get("sort_id", 0)))
-    return {"project": project, "generated_at": now_str(), "stats": stats,
+    # 排序模式：latest 最新动态时间倒序（默认，保持原行为）；priority 按 P0→P3 再看最新；manual 按 rank 升序
+    sort = sort if sort in TASK_SORTS else "latest"
+    if sort == "priority":
+        out.sort(key=lambda x: (_PRIORITY_ORDER.get(x.get("priority"), 9),
+                                -_ts_key(x), -x.get("sort_id", 0)))
+    elif sort == "manual":
+        out.sort(key=lambda x: (x.get("rank") or 0, x.get("task_id") or 0))
+    else:
+        out.sort(key=lambda x: (-_ts_key(x), -x.get("sort_id", 0)))
+    return {"project": project, "sort": sort, "generated_at": now_str(), "stats": stats,
             "total": len(out), "tasks": out, "status_label": STATUS_LABEL}
 
 
+MAX_TITLE = 24
+
+
 def dispatch_human(title, to, detail="", project="default", ref=None):
-    """人面「派一件事」：一句话 + 选执行者 → 自动成为一条带 thread 的 ask。人在规则之上，不要求指针。"""
+    """人面「派一件事」：短标题（≤24 字）+ 选执行者 → 一条带 thread 的 ask。人在规则之上，不要求指针。"""
     title = (title or "").strip()
     if not title:
         raise RuleError("empty_title", "先写清楚要办什么事")
-    if (isinstance(to, str) and not to.strip()) or (not isinstance(to, str) and not to):
-        raise RuleError("no_to", "任务要有执行者", "选择至少一名成员，或写 @all 发给全员")
-    # 标题允许长文本 / 多行：thread 取单行化后的前 48 字，正文保留完整内容
     flat = " ".join(title.split())
-    thread = flat if len(flat) <= 48 else flat[:47] + "…"
+    if len(flat) > MAX_TITLE:
+        raise RuleError("title_too_long",
+                        "任务标题最多 %d 字，现在是 %d 字：%s" % (MAX_TITLE, len(flat), flat[:30] + "…"),
+                        "标题只写一句话（≤%d 字，作为任务名和 $任务号显示名），长说明写进备注" % MAX_TITLE)
+    # 派单是「人派给执行者」：收件人里的 @human 去掉，避免 self-ask 被当成要人拍板
+    tos = [t.strip() for t in re.split(r"[,，\s]+", to) if t.strip()] if isinstance(to, str) else list(to or [])
+    tos = [t for t in tos if t.strip() and t.strip() != RESERVED_HUMAN]
+    if not tos:
+        raise RuleError("no_to", "任务要有执行者", "选择至少一名成员，或写 @all 发给全员")
+    thread = flat  # 标题已是短标题，不再截断；thread = 短标题
     body = (detail or "").strip() or title
-    r = send(RESERVED_HUMAN, to, body, kind="ask", thread=thread, project=project,
-             refs=[ref] if ref else None, summary=flat[:80])
+    r = send(RESERVED_HUMAN, tos, body, kind="ask", thread=thread, project=project,
+             refs=[ref] if ref else None, summary=flat)
     r["thread"] = thread
     return r
 

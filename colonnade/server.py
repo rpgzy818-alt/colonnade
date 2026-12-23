@@ -180,7 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/board":
                 return self._json(core.board())
             if u.path == "/api/tasks":
-                return self._json(core.tasks(q.get("project") or "default"))
+                return self._json(core.tasks(q.get("project") or "default",
+                                             sort=q.get("sort") or "latest"))
             if u.path == "/api/wire":
                 return self._json({"items": core.wire_list(q.get("project") or "default",
                                                            thread=q.get("thread"),
@@ -278,6 +279,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.dispatch_human(
                     b.get("title") or "", b.get("to") or "", detail=b.get("detail") or "",
                     project=b.get("project") or "default", ref=b.get("ref")))
+            if u.path == "/api/task/meta":
+                return self._json(core.set_task_meta(
+                    project=b.get("project") or "default", ref=b.get("ref") or "",
+                    priority=b.get("priority"), rank=b.get("rank"),
+                    expected_version=b.get("expected_version"),
+                    actor=b.get("actor") or core.RESERVED_HUMAN))
             if u.path == "/api/task/done":
                 return self._json(core.resolve_thread(b.get("thread") or "", b.get("project") or "default"))
             if u.path == "/api/task/reopen":

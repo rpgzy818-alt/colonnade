@@ -33,6 +33,11 @@ class ColonnadeTest(unittest.TestCase):
             conn.execute("DELETE FROM wire_cursors")
         except Exception:
             pass
+        for tbl in ("task_meta", "task_meta_audit"):
+            try:
+                conn.execute("DELETE FROM " + tbl)
+            except Exception:
+                pass
         conn.execute("DELETE FROM projects WHERE key != 'default'")
         conn.execute("DELETE FROM room_members")
         conn.commit()
@@ -371,6 +376,91 @@ class ColonnadeTest(unittest.TestCase):
         core.wire_post("@alice", "@human", "卡住的事", "block", ref="a.md:1", note="缺权限", project="p1")
         t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "卡住的事"][0]
         self.assertEqual(t["status"], "blocked")
+
+    # ---------- 任务元数据：$任务号 / 优先级 / 排序（#121 #45） ----------
+    def test_task_ids_backfill_and_stable(self):
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="任务甲", project="p1")
+        core.send("@alice", "@bob", "看 b.md:1", kind="ask", thread="任务乙", project="p1")
+        tmap = {t["thread"]: t for t in core.tasks("p1")["tasks"]}
+        self.assertEqual(tmap["任务甲"]["task_id"], 1)
+        self.assertEqual(tmap["任务乙"]["task_id"], 2)
+        self.assertEqual(tmap["任务甲"]["priority"], "P2")
+        core.send("@alice", "@bob", "看 c.md:1", kind="ask", thread="任务丙", project="p1")
+        tmap2 = {t["thread"]: t for t in core.tasks("p1")["tasks"]}
+        self.assertEqual({k: v["task_id"] for k, v in tmap2.items()}, {"任务甲": 1, "任务乙": 2, "任务丙": 3})
+
+    def test_task_meta_priority_rank_version_and_audit(self):
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="任务甲", project="p1")
+        r = core.set_task_meta("p1", "$1", priority="P0", actor="@human")
+        self.assertEqual(r["task"]["priority"], "P0")
+        self.assertEqual(r["task"]["version"], 2)
+        with self.assertRaises(core.RuleError) as cm:
+            core.set_task_meta("p1", "$1", rank=500, expected_version=1)
+        self.assertEqual(cm.exception.code, "conflict")
+        r2 = core.set_task_meta("p1", "任务甲", rank=500, expected_version=2)
+        self.assertEqual(r2["task"]["rank"], 500)
+        self.assertEqual(r2["task"]["version"], 3)
+        with self.assertRaises(core.RuleError) as cm:
+            core.set_task_meta("p1", "$1", priority="P9")
+        self.assertEqual(cm.exception.code, "bad_priority")
+        conn = core.connect()
+        try:
+            n_msg = conn.execute(
+                "SELECT COUNT(*) AS n FROM messages WHERE project_id=(SELECT id FROM projects WHERE key='p1')").fetchone()["n"]
+            n_audit = conn.execute("SELECT COUNT(*) AS n FROM task_meta_audit").fetchone()["n"]
+        finally:
+            conn.close()
+        self.assertEqual(n_msg, 1)          # 变更只写审计，不进消息时间线
+        self.assertGreaterEqual(n_audit, 2)
+
+    def test_tasks_sort_priority_and_manual(self):
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="任务甲", project="p1")
+        core.send("@alice", "@bob", "看 b.md:1", kind="ask", thread="任务乙", project="p1")
+        core.send("@alice", "@bob", "看 c.md:1", kind="ask", thread="任务丙", project="p1")
+        core.set_task_meta("p1", "$2", priority="P0")
+        core.set_task_meta("p1", "$3", priority="P1")
+        core.set_task_meta("p1", "$1", rank=3000)
+        core.set_task_meta("p1", "$2", rank=1000)
+        core.set_task_meta("p1", "$3", rank=2000)
+        d = core.tasks("p1", sort="priority")
+        self.assertEqual([t["thread"] for t in d["tasks"]], ["任务乙", "任务丙", "任务甲"])
+        self.assertEqual(d["sort"], "priority")
+        m = core.tasks("p1", sort="manual")
+        self.assertEqual([t["thread"] for t in m["tasks"]], ["任务乙", "任务丙", "任务甲"])
+        self.assertEqual(m["sort"], "manual")
+        self.assertEqual(core.tasks("p1", sort="weird")["sort"], "latest")
+
+    def test_send_dollar_task_alias(self):
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="规范任务名", project="p1")
+        r = core.send("@bob", "@alice", "看 a.md:2 已处理", kind="say", thread="$1", project="p1")
+        self.assertEqual(core.read(r["id"], project="p1")["thread"], "规范任务名")
+        before = len(core.messages(project="p1"))
+        with self.assertRaises(core.RuleError) as cm:
+            core.send("@bob", "@alice", "看 a.md:3", kind="say", thread="$99", project="p1")
+        self.assertEqual(cm.exception.code, "task_not_found")
+        self.assertEqual(before, len(core.messages(project="p1")))
+
+    def test_dispatch_short_title_and_human_stripped(self):
+        with self.assertRaises(core.RuleError) as cm:
+            core.dispatch_human("这是一个超过二十四个字的派单标题用来校验长度限制是否生效", "@bob", project="p1")
+        self.assertEqual(cm.exception.code, "title_too_long")
+        # to 里带 @human 会被剔除；不出现自标 answered 的待验收假象
+        r = core.dispatch_human("短标题任务", "@bob,@human", project="p1")
+        self.assertEqual(r["to"], ["@bob"])
+        self.assertEqual(r["thread"], "短标题任务")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "短标题任务"][0]
+        self.assertEqual(t["status"], "todo")
+
+    def test_task_meta_isolated_between_rooms(self):
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="房间一任务", project="p1")
+        self.assertEqual(core.tasks("p1")["tasks"][0]["task_id"], 1)
+        with self.assertRaises(core.RuleError) as cm:
+            core.set_task_meta("p2", "$1", priority="P0")
+        self.assertEqual(cm.exception.code, "task_not_found")
+        core.send("@alice", "@bob", "看 a.md:2", kind="ask", thread="房间二任务", project="p2")
+        r = core.set_task_meta("p2", "$1", priority="P0")
+        self.assertEqual(r["task"]["thread"], "房间二任务")
+        self.assertEqual(core.tasks("p1")["tasks"][0]["priority"], "P2")
 
     def test_db_path_follows_env_after_import(self):
         """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""
