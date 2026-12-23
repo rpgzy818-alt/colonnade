@@ -275,5 +275,37 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(roles.get("@carol"), "测试")
 
 
+    def test_search_across_rooms(self):
+        core.send("@alice", "@bob", "首屏文案选了 B 版 看 site/index.html:360", project="p1")
+        core.send("@alice", "@bob", "另一个房间的首屏", project="p2")
+        core.wire_post("@alice", "@human", "首页改版", "progress", ref="site/index.html:40", note="首屏进度", project="p1")
+        d = core.search("首屏")
+        self.assertEqual(len(d["messages"]), 2)
+        self.assertEqual(len(d["wire"]), 1)
+        d1 = core.search("首屏", project="p1")
+        self.assertEqual(len(d1["messages"]), 1)
+        self.assertEqual(d1["messages"][0]["project"], "p1")
+        # LIKE 通配符被转义，不会把 % 当任意匹配
+        self.assertEqual(core.search("%")["total"], 0)
+        # 搜房间名与成员身份
+        core.join("@carol", project="p1", role="测试工程师")
+        self.assertTrue(core.search("测试工程师")["members"])
+        self.assertTrue(core.search("项目一")["rooms"])
+
+    def test_human_reply_resolves_waiting_ask(self):
+        core.send("@bob", "@human", "选 A 还是 B？见 方案.md:12", kind="ask", thread="选方案", project="p1")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "选方案"][0]
+        self.assertEqual(t["status"], "waiting")
+        r = core.send("@human", "@bob", "选 B", kind="say", thread="选方案", project="p1")
+        self.assertEqual(r.get("resolved"), 1)
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "选方案"][0]
+        self.assertNotEqual(t["status"], "waiting")
+
+    def test_wire_block_marks_task_blocked(self):
+        core.wire_post("@alice", "@human", "卡住的事", "block", ref="a.md:1", note="缺权限", project="p1")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "卡住的事"][0]
+        self.assertEqual(t["status"], "blocked")
+
+
 if __name__ == "__main__":
     unittest.main()

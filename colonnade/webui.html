@@ -47,6 +47,22 @@
   .wsw.on .track::after{transform:translateX(15px)}
   .wsw.on .wsw-t{color:var(--accent-2);font-weight:600}
 
+  /* 全局搜索 */
+  .gsearch{position:relative;flex:0 1 300px;min-width:150px}
+  .gsearch input{width:100%;height:32px;border-radius:999px;padding:0 32px 0 14px;background:#fff;font-size:12.5px;border:1px solid var(--line)}
+  .gsearch input:focus{border-color:var(--accent)}
+  .gsearch .skey{position:absolute;right:8px;top:6px;font-family:var(--mono);font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:0 4px;line-height:17px;pointer-events:none}
+  #searchPop{position:absolute;left:0;top:38px;width:520px;max-width:86vw;max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 14px 40px rgba(16,26,24,.16);padding:6px;display:none;z-index:35}
+  #searchPop.show{display:block}
+  .sp-head{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--faint);padding:6px 8px 3px}
+  .sp-item{display:flex;gap:8px;align-items:baseline;padding:7px 9px;border-radius:8px;cursor:pointer;font-size:12.5px;color:var(--ink-2)}
+  .sp-item:hover{background:var(--surface)}
+  .sp-item .sp-tag{font-family:var(--mono);font-size:10px;color:var(--accent-2);background:var(--accent-soft);border-radius:4px;padding:0 5px;white-space:nowrap}
+  .sp-item .sp-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sp-item .sp-sub{font-size:11px;color:var(--faint);white-space:nowrap}
+  .sp-item mark{background:#FFE7B8;color:inherit;border-radius:3px;padding:0 1px}
+  .sp-empty{padding:16px;text-align:center;font-size:12.5px;color:var(--faint)}
+
   /* 布局 */
   .wrap{flex:1;display:flex;min-height:0}
   aside{width:224px;flex-shrink:0;border-right:1px solid var(--line);padding:16px 10px;overflow:auto;background:var(--paper)}
@@ -308,6 +324,7 @@
   </div>
   <span class="sep"></span>
   <div class="room-pick">房间 <select id="roomPick" aria-label="切换房间"></select></div>
+  <div class="gsearch"><input id="gSearch" placeholder="搜索房间 / 任务 / 消息 / 文件…" autocomplete="off"><span class="skey">⌘K</span><div id="searchPop"></div></div>
   <span class="spacer"></span>
   <span class="wsw" id="watcherTop" title="watcher：开启后成员上桥会挂上巡桥 / 定时 poll；关闭后成员停掉自己的 watcher">
     <span class="track"></span><span class="wsw-t">watcher 关</span>
@@ -437,7 +454,8 @@ const state = {
   sig: '',
   mentions: new Set(),
   refs: [],
-  mpOpen: false
+  mpOpen: false,
+  pending: null
 };
 
 async function api(path, opt){ const r = await fetch(path, opt); return r.json(); }
@@ -446,7 +464,8 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add
 function isHall(){ return state.project === 'default'; }
 
 /* ---------- 房间 / 成员 ---------- */
-function setProject(key){
+function setProject(key, pending){
+  state.pending = pending || null;
   state.project = key; localStorage.setItem('colon.project', key);
   history.replaceState(null, '', key === 'default' ? location.pathname : ('?project=' + encodeURIComponent(key)));
   state.filter = 'all'; state.tab = 'tasks'; state.expanded.clear(); state.sig = '';
@@ -588,7 +607,7 @@ function msgHtml(m, withThread){
   const th = (withThread && m.thread) ? `<span class="tag" title="属于哪件事">${esc(m.thread)}</span>` : '';
   const to = (m.sender === '@human' && m.to && m.to.length) ? `<span style="font-size:11px;color:var(--faint)"> → ${esc(m.to.join(' '))}</span>` : '';
   const imgs = refsHtml(m.refs);
-  return `<div class="m"><span class="who ${m.sender === '@human' ? 'human' : ''}">${esc(who)}${to}</span>
+  return `<div class="m" data-mid="${m.id || ''}"><span class="who ${m.sender === '@human' ? 'human' : ''}">${esc(who)}${to}</span>
     <span class="body-wrap"><span class="txt">${tag}${th}${esc(m.body || '')}</span>${imgs ? `<div>${imgs}</div>` : ''}</span>
     <span class="ts">${esc(fmtTime(m.ts))}</span></div>`;
 }
@@ -999,6 +1018,63 @@ $('#btnSend').onclick = sendMessage;
 function showImg(u){ $('#lbImg').style.backgroundImage = 'url(' + JSON.stringify(u) + ')'; $('#lightbox').style.display = 'flex'; }
 $('#lightbox').onclick = () => $('#lightbox').style.display = 'none';
 
+/* ---------- 全局搜索 ---------- */
+const hl = (text, q) => {
+  const t = String(text || ''); if (!q) return esc(t);
+  const i = t.toLowerCase().indexOf(q.toLowerCase()); if (i < 0) return esc(t);
+  return esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length));
+};
+const searchState = { q: '', data: null, open: false };
+async function doSearch(){
+  const q = $('#gSearch').value.trim();
+  searchState.q = q;
+  if (!q) { closeSearch(); return; }
+  const proj = isHall() ? 'all' : state.project;
+  const d = await api('/api/search?q=' + encodeURIComponent(q) + '&project=' + encodeURIComponent(proj));
+  if ($('#gSearch').value.trim() !== q) return;
+  searchState.data = d; renderSearch();
+}
+function renderSearch(){
+  const d = searchState.data, q = searchState.q, pop = $('#searchPop');
+  if (!d) return;
+  if (!d.total) { pop.innerHTML = `<div class="sp-empty">没有找到含「${esc(q)}」的内容</div>`; pop.classList.add('show'); return; }
+  const ST = {waiting:'待拍板', blocked:'卡住', doing:'进行中', todo:'待接单', done:'已完成'};
+  let html = '';
+  if (d.tasks.length) html += `<div class="sp-head">任务 · ${d.tasks.length}</div>` + d.tasks.map((t, i) => `<div class="sp-item" data-sk="task" data-i="${i}">
+    <span class="sp-tag">${esc(ST[t.status] || t.status)}</span><span class="sp-main">${hl(t.title, q)}</span><span class="sp-sub">${esc(t.project_name)}${t.owner ? ' · ' + esc(t.owner) : ''}</span></div>`).join('');
+  if (d.rooms.length) html += `<div class="sp-head">房间 · ${d.rooms.length}</div>` + d.rooms.map((r, i) => `<div class="sp-item" data-sk="room" data-i="${i}">
+    <span class="sp-tag">房间</span><span class="sp-main">${hl(r.name, q)} <span class="kbd">${hl(r.key, q)}</span></span><span class="sp-sub">${r.about ? hl(r.about, q) : ''}</span></div>`).join('');
+  if (d.members.length) html += `<div class="sp-head">成员 · ${d.members.length}</div>` + d.members.map((m, i) => `<div class="sp-item" data-sk="member" data-i="${i}">
+    <span class="sp-tag">成员</span><span class="sp-main">${hl(m.agent, q)} ${m.role ? '<span class="sp-sub">· ' + hl(m.role, q) + '</span>' : ''}</span><span class="sp-sub">${esc(m.project_name)}</span></div>`).join('');
+  if (d.messages.length) html += `<div class="sp-head">消息 · ${d.messages.length}</div>` + d.messages.map((m, i) => `<div class="sp-item" data-sk="msg" data-i="${i}">
+    <span class="sp-tag">${esc(m.sender === '@human' ? '我' : m.sender)}</span><span class="sp-main">${hl(m.snippet, q)}</span><span class="sp-sub">${esc(m.project_name)} · ${esc(fmtTime(m.ts))}</span></div>`).join('');
+  if (d.wire.length) html += `<div class="sp-head">机面信号 · ${d.wire.length}</div>` + d.wire.map((w, i) => `<div class="sp-item" data-sk="wire" data-i="${i}">
+    <span class="sp-tag">${esc(w.op)}</span><span class="sp-main">${hl(w.thread, q)} ${w.ref ? '<span class="sp-sub">' + hl(w.ref, q) + '</span>' : ''} ${w.note ? '· ' + hl(w.note, q) : ''}</span><span class="sp-sub">${esc(w.project_name)} · ${esc(fmtTime(w.ts))}</span></div>`).join('');
+  pop.innerHTML = html;
+  pop.querySelectorAll('.sp-item').forEach(el => el.onclick = () => {
+    const k = el.dataset.sk, i = +el.dataset.i, d = searchState.data;
+    closeSearch(); pop.classList.remove('show'); $('#gSearch').blur();
+    if (k === 'room') return setProject(d.rooms[i].key);
+    if (k === 'member') return setProject(d.members[i].project);
+    if (k === 'task') { const t = d.tasks[i]; return setProject(t.project, {tab:'tasks', thread:t.thread}); }
+    if (k === 'msg') { const m = d.messages[i]; return setProject(m.project, {tab:'msgs', thread:m.thread, msgId:m.id}); }
+    if (k === 'wire') { const w = d.wire[i]; return setProject(w.project, {tab:'tasks', thread:w.thread}); }
+  });
+  pop.classList.add('show');
+}
+function closeSearch(){ const pop = $('#searchPop'); pop.classList.remove('show'); searchState.data = null; }
+let _sTimer = null;
+$('#gSearch').addEventListener('input', () => { clearTimeout(_sTimer); _sTimer = setTimeout(doSearch, 180); });
+$('#gSearch').addEventListener('focus', () => { if ($('#gSearch').value.trim()) doSearch(); });
+$('#gSearch').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('#gSearch').blur(); closeSearch(); return; }
+  if (e.key === 'Enter') { const first = document.querySelector('#searchPop .sp-item'); if (first) first.click(); }
+});
+document.addEventListener('click', e => { if (!e.target.closest('.gsearch')) closeSearch(); });
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#gSearch').focus(); $('#gSearch').select(); }
+});
+
 /* ---------- 轮询 ---------- */
 async function loadAll(force){
   try {
@@ -1012,7 +1088,19 @@ async function loadAll(force){
     $('#jsonLink').href = hall ? '/api/hall' : ('/api/tasks?project=' + encodeURIComponent(state.project));
     renderAside();
     if (hall) { renderHall(); renderWatcher(); }
-    else { renderWatcher(); render(force); swTab(state.tab); }
+    else {
+      renderWatcher();
+      if (state.pending) {
+        const p = state.pending; state.pending = null;
+        if (p.thread) state.expanded.add(p.thread);
+        if (p.tab) { state.tab = p.tab; }
+        render(true); swTab(state.tab);
+        if (p.msgId) setTimeout(() => {
+          const el = document.querySelector(`#msgs .m[data-mid="${p.msgId}"]`);
+          if (el) { el.scrollIntoView({block:'center'}); el.style.background = 'var(--sand-soft)'; setTimeout(() => el.style.background = '', 1600); }
+        }, 120);
+      } else { render(force); swTab(state.tab); }
+    }
     $('#live').classList.remove('off');
     $('#live').innerHTML = '<i></i>实时 · ' + new Date().toLocaleTimeString('zh-CN', {hour12:false});
   } catch (err) {

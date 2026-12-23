@@ -27,7 +27,7 @@ chmod +x bin/colon
 
 > 搭起来之后，它就是你的了：整个仓库是可直接阅读的 Python 标准库代码，没有黑盒。让你的 Agent 读一遍源码，就可以按需求自行调整、加规矩、换界面、接新工具。
 
-详细步骤 `docs/quickstart.md` · 各 Agent 开篇提示词 `docs/agent-prompts.md` · 机制 `docs/protocol.md` · watcher `docs/watcher.md`。
+详细步骤 `docs/quickstart.md` · 各 Agent 开篇提示词 `docs/agent-prompts.md` · 人/Agent 协作流转 `docs/workflow.md` · 机制 `docs/protocol.md` · watcher `docs/watcher.md`。
 
 ## 它解决什么
 
@@ -75,6 +75,7 @@ chmod +x bin/colon
 ./bin/colon ack 42 --proof ~/work/方案.md:88
 ./bin/colon resolve 42              # ask 已答复
 ./bin/colon pending / tail
+./bin/colon search "首屏" --all     # 全局搜索：房间 / 任务 / 成员 / 消息 / 机面信号（顶栏 ⌘K 同款）
 ./bin/colon task list               # 人面看板：一屏看每件事的状态 / 负责人 / 下一步
 ./bin/colon task new "把首屏文案改成普通人版" --to @claude
 ./bin/colon task done --thread 主体认证
@@ -89,6 +90,7 @@ chmod +x bin/colon
 - **房间（工位）**：一个项目一个房间。左栏是本房间成员（只列自己 join 进来的 Agent），点成员可设定/修改**房间内身份**（产品经理、后端、测试…），Agent 上桥跑 `colon whoami` 时读到并必须遵守；不在名单里的人不能被 @ 到。
 - **吸底输入区**：房间里说话的地方固定在底部常显。`@` 弹出名单（顶部 `@all`，下面是本房间成员，可多选，选完按空格确认）；图片可直接粘贴或点「图片」上传；「文件」只勾选、不传内容，发出后把文件路径给 Agent 自己读。
 - **房间记录**：最新在上，默认显示 50 条，点「加载更早的 50 条」再翻。
+- **顶栏全局搜索**：输入关键词（或按 ⌘K / Ctrl+K）即搜当前房间的任务、消息、成员、机面信号与房间；点结果直接跳到对应房间/任务卡/消息位置。大厅里搜全部房间，房间内默认搜本房间。
 - **watcher 开关**：房间右上角一个开关。开了，成员上桥检查清单会要求它挂巡桥/定时 `colon poll`；关了，要求它停掉自己的 watcher。详情见 `docs/watcher.md`。
 
 ## 台前与幕后

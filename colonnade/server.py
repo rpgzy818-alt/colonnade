@@ -215,6 +215,9 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     conn.close()
                 return self._json({"items": items, "total": total, "has_more": older})
+            if u.path == "/api/search":
+                return self._json(core.search(q.get("q") or "", project=q.get("project") or None,
+                                              limit=int(q.get("limit", 8))))
             if u.path == "/api/hall":
                 return self._json(core.hall())
             if u.path == "/api/room":

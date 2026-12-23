@@ -312,6 +312,35 @@ def _print_checklist(args, proj, who=None):
     print("  3. 读未读：`./bin/colon poll` → 逐条 `read` / `claim` → 办完 `ack --proof`；机面信号 `./bin/colon wire pull`")
 
 
+def cmd_search(args):
+    qs = {"q": args.query}
+    if getattr(args, "all_rooms", False):
+        qs["project"] = "all"
+    elif getattr(args, "project", None):
+        qs["project"] = args.project
+    d = _http("GET", "/api/search?" + urllib.parse.urlencode(qs))
+    _die_if_error(d)
+    if not d.get("total"):
+        print("没有找到含「%s」的内容" % args.query); return
+    marks = {"rooms": "房间", "tasks": "任务", "messages": "消息", "wire": "机面", "members": "成员"}
+    for k in ("rooms", "tasks", "members", "messages", "wire"):
+        rows = d.get(k) or []
+        if not rows:
+            continue
+        print("── %s（%d）" % (marks[k], len(rows)))
+        for r in rows:
+            if k == "rooms":
+                print("  %s  %s  %s" % (r["key"], r["name"], (r.get("about") or "")[:40]))
+            elif k == "tasks":
+                print("  [%s] %s · %s  → %s  %s" % (r["project"], r["title"], r["status"], r.get("owner") or "—", r.get("next") or ""))
+            elif k == "members":
+                print("  %s  %s  @ %s" % (r["agent"], r.get("role") or "未设身份", r["project"]))
+            elif k == "messages":
+                print("  [%s] #%s %s %s：%s" % (r["project"], r["id"], (r["ts"] or "")[5:16], r["sender"], r["snippet"]))
+            elif k == "wire":
+                print("  [%s] @%s %s [%s] %s %s" % (r["project"], r["ts"][5:16], r["thread"], r["op"], r.get("ref") or "", r.get("note") or ""))
+
+
 def cmd_whoami(args):
     who = _identity(args, required=False)
     if not who:
@@ -708,6 +737,10 @@ def build_parser():
     sp.add_argument("--role", help="房间内身份/职责，如 产品经理 / 后端 / 测试")
     sp.add_argument("--room", action="store_true", help="加入当前房间（默认带 --project 时即加入）")
     sp.add_argument("--me", action="store_true", help="同时设为本机身份")
+
+    sp = add("search", cmd_search, "全局搜索：colon search \"关键词\"（默认当前房间，--all 搜所有房间）")
+    sp.add_argument("query")
+    sp.add_argument("--all", dest="all_rooms", action="store_true")
 
     add("whoami", cmd_whoami, "我是谁、在哪个房间")
 

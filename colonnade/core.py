@@ -454,10 +454,20 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
              int(bool(needs_reply)), "open", json.dumps(m, ensure_ascii=False) if m else None),
         )
         new_id = cur.lastrowid
+        resolved = 0
+        # 实践规则：人在某个 thread 里回了话，就视为已经答复了这件事里等他的 ask（待你拍板随之结清）
+        if sender == RESERVED_HUMAN and thread:
+            cur2 = conn.execute(
+                "UPDATE messages SET state='answered' WHERE project_id=? AND thread=? AND needs_reply=1 AND state='open' AND to_json LIKE '%\"@human\"%'",
+                (pid, thread))
+            resolved = cur2.rowcount
         conn.commit()
     finally:
         conn.close()
-    return {"ok": True, "id": new_id, "ts": now_str(), "to": to, "project": project}
+    out = {"ok": True, "id": new_id, "ts": now_str(), "to": to, "project": project}
+    if resolved:
+        out["resolved"] = resolved
+    return out
 
 
 # ---------------------------------------------------------------- 收消息
@@ -905,7 +915,8 @@ def tasks(project="default"):
             status = "done"
         elif asks_to_human:
             status = "waiting"
-        elif blocked:
+        elif blocked or (last_w and last_w["op"] == "block"):
+            blocked = blocked or {"sender": last_w.get("sender")}
             status = "blocked"
         elif open_asks:
             status = "doing" if claimed else "todo"
@@ -1138,3 +1149,101 @@ def hall():
            "todo": sum(r["stats"].get("todo", 0) for r in rooms),
            "done": sum(r["stats"].get("done", 0) for r in rooms)}
     return {"rooms": rooms, "totals": tot, "generated_at": now_str()}
+
+
+# ---------------------------------------------------------------- 全局搜索（给人定位用）
+
+def _like_escape(q):
+    return q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _snippet(text, q, width=70):
+    text = (text or "").replace("\n", " ").strip()
+    if not text:
+        return ""
+    i = text.lower().find(q.lower())
+    if i < 0:
+        return text[:width]
+    a = max(0, i - width // 2)
+    b = min(len(text), a + width)
+    return ("…" if a > 0 else "") + text[a:b] + ("…" if b < len(text) else "")
+
+
+def search(q, project=None, limit=8):
+    """跨房间搜索：房间 / 任务 / 消息 / 机面信号 / 成员。给人按关键词定位到「哪间房、哪件事、哪句话」。"""
+    q = (q or "").strip()
+    if not q:
+        return {"q": "", "rooms": [], "tasks": [], "messages": [], "wire": [], "members": [], "total": 0}
+    pat = "%" + _like_escape(q) + "%"
+    esc = " ESCAPE '\\'"
+    conn = connect()
+    try:
+        projs = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM projects ORDER BY id").fetchall()}
+        pid_filter = None
+        if project and project != "all":
+            pid_filter = _pid(conn, project)
+        room_rows = conn.execute(
+            "SELECT * FROM projects WHERE (key LIKE ?{e} OR name LIKE ?{e} OR COALESCE(about,'') LIKE ?{e} OR COALESCE(root,'') LIKE ?{e}) ORDER BY id LIMIT ?".format(e=esc),
+            (pat, pat, pat, pat, limit)).fetchall()
+        rooms = []
+        for r in room_rows:
+            if pid_filter is not None and r["id"] != pid_filter and r["key"] != "default":
+                continue
+            r = dict(r)
+            rooms.append({"key": r["key"], "name": r["name"], "about": r.get("about"), "watcher": bool(r.get("watcher"))})
+
+        sql = "SELECT m.*, p.key pkey, p.name pname FROM messages m JOIN projects p ON p.id=m.project_id WHERE (m.body LIKE ?{e} OR COALESCE(m.summary,'') LIKE ?{e} OR COALESCE(m.thread,'') LIKE ?{e} OR m.sender LIKE ?{e} OR COALESCE(m.refs,'') LIKE ?{e})".format(e=esc)
+        args = [pat, pat, pat, pat, pat]
+        if pid_filter is not None:
+            sql += " AND m.project_id=?"; args.append(pid_filter)
+        sql += " ORDER BY m.id DESC LIMIT ?"; args.append(limit)
+        messages = []
+        for r in conn.execute(sql, args).fetchall():
+            d = _row_to_dict(r, full=True)
+            messages.append({"id": d["id"], "ts": d["ts"], "project": r["pkey"], "project_name": r["pname"],
+                             "sender": d["sender"], "to": d["to"], "kind": d["kind"], "thread": d.get("thread"),
+                             "snippet": _snippet(d.get("body"), q)})
+
+        sql = "SELECT w.*, p.key pkey, p.name pname FROM wire w JOIN projects p ON p.id=w.project_id WHERE (w.thread LIKE ?{e} OR COALESCE(w.note,'') LIKE ?{e} OR COALESCE(w.ref,'') LIKE ?{e} OR COALESCE(w.payload,'') LIKE ?{e} OR w.sender LIKE ?{e})".format(e=esc)
+        args = [pat, pat, pat, pat, pat]
+        if pid_filter is not None:
+            sql += " AND w.project_id=?"; args.append(pid_filter)
+        sql += " ORDER BY w.id DESC LIMIT ?"; args.append(limit)
+        wires = []
+        for r in conn.execute(sql, args).fetchall():
+            d = _wire_row(r)
+            wires.append({"id": d["id"], "ts": d["ts"], "project": r["pkey"], "project_name": r["pname"],
+                          "sender": d["sender"], "to": d["to"], "thread": d["thread"], "op": d["op"],
+                          "ref": d.get("ref"), "digest": d.get("digest"), "note": d.get("note"),
+                          "payload": d.get("payload")})
+
+        # 任务卡：按 thread / 标题 / 负责人 / 最新动态命中
+        tasks_hit = []
+        targets = [projs[pid_filter]] if pid_filter is not None else list(projs.values())
+        ql = q.lower()
+        for p in targets:
+            for t in tasks(p["key"])["tasks"]:
+                hay = " ".join([t.get("title") or "", t.get("thread") or "", t.get("owner") or "",
+                                t.get("latest_text") or "", t.get("next") or ""]).lower()
+                if ql in hay:
+                    tasks_hit.append({"project": p["key"], "project_name": p["name"], "thread": t["thread"],
+                                      "title": t["title"], "status": t["status"], "owner": t["owner"],
+                                      "next": t["next"], "latest_ts": t["latest_ts"]})
+                    if len(tasks_hit) >= limit:
+                        break
+            if len(tasks_hit) >= limit:
+                break
+
+        # 成员（按房间成员搜名字/身份）
+        mem_sql = "SELECT m.agent, m.role, p.key pkey, p.name pname FROM room_members m JOIN projects p ON p.id=m.project_id WHERE (m.agent LIKE ?{e} OR COALESCE(m.role,'') LIKE ?{e})".format(e=esc)
+        args = [pat, pat]
+        if pid_filter is not None:
+            mem_sql += " AND m.project_id=?"; args.append(pid_filter)
+        mem_sql += " ORDER BY p.id, m.agent LIMIT ?"; args.append(limit)
+        members = [{"agent": r["agent"], "role": r["role"], "project": r["pkey"], "project_name": r["pname"]}
+                   for r in conn.execute(mem_sql, args).fetchall()]
+    finally:
+        conn.close()
+    total = len(rooms) + len(tasks_hit) + len(messages) + len(wires) + len(members)
+    return {"q": q, "rooms": rooms, "tasks": tasks_hit, "messages": messages, "wire": wires,
+            "members": members, "total": total}
