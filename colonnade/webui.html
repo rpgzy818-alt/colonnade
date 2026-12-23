@@ -925,17 +925,31 @@ function syncMentionInput(ta){
   const pos = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
   const before = ta.value.slice(0, pos);
   if (state.mpOpen && state.mpTargetEl === ta) {
-    // 光标前仍是独立的 @ 才保留选择器；一旦输入空格/换行/其他字符就结束 @ 状态
-    if (!/(^|[\s])@$/.test(before)) closeMention();
+    // 光标前仍是 @ 才保留选择器；一旦继续输入其他字符就结束 @ 状态
+    if (!/@$/.test(before)) closeMention();
     return;
   }
-  if (/(^|[\s])@$/.test(before)) openMention(ta);
+  // 不要求前文空格：任意位置直接输入 @ 即触发选人
+  if (/@$/.test(before)) openMention(ta);
 }
 function roomMemberNames(){ return ((state.room && state.room.members) || []).map(m => m.agent); }
 function targetsFromText(body){
-  const names = new Set(roomMemberNames());
-  const found = String(body || '').match(/@[A-Za-z0-9_\u4e00-\u9fa5-]+/g) || [];
-  return [...new Set(found)].filter(x => x === '@all' || names.has(x));
+  const text = String(body || '');
+  const names = roomMemberNames();
+  const found = [];
+  // 按已知成员名直接识别，支持中文/文字后紧跟 @buddy 这类写法（不要求空格分隔）
+  const hasToken = token => {
+    let i = text.indexOf(token);
+    while (i !== -1) {
+      const next = text.charAt(i + token.length);
+      if (!next || !/[A-Za-z0-9_-]/.test(next)) return true;
+      i = text.indexOf(token, i + 1);
+    }
+    return false;
+  };
+  if (hasToken('@all')) found.push('@all');
+  for (const n of names) if (hasToken(n)) found.push(n);
+  return [...new Set(found)];
 }
 function resolveTargets(body, chosen, fallback){
   const names = roomMemberNames();
