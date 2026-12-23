@@ -101,10 +101,17 @@
   .ctx-detail{margin:0 0 10px;padding:7px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--line);font-size:11.5px;color:var(--muted);line-height:1.65}
   .ctx-detail b{color:var(--ink-2);font-weight:600}
   .btn.tiny.ctx{background:#fff;border-color:var(--line-strong);color:var(--ink-2)}
+  .btn.tiny.ctx.hot{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.tiny.ctx.hot:hover{background:var(--accent-2);color:#fff}
+  .btn.tiny.ctx.copied{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-2)}
+  .btn.tiny.ctx:disabled{opacity:.6;cursor:default}
+  .ctx-link{border:0;background:transparent;color:var(--accent-2);font-size:11.5px;padding:0 2px;text-decoration:underline;cursor:pointer;font-family:inherit}
+  .ctx-steps{margin:0 0 12px;padding-left:20px;font-size:12.5px;color:var(--ink-2);line-height:1.85}
+  .ctx-steps b{font-weight:600;color:var(--ink)}
   .ctx-modal-note{margin:0 0 10px;font-size:12.5px;color:var(--muted);line-height:1.7}
   .ctx-modal-note code{font-family:var(--mono);font-size:11.5px;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1px 5px;word-break:break-all}
   .ctx-md{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-family:var(--mono);font-size:11.5px;line-height:1.65;color:var(--ink-2);white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto}
-  body.archived-room [data-act="brief"],body.archived-room [data-act="resume"]{display:none!important}
+  body.archived-room [data-act="brief"],body.archived-room [data-act="resume"],body.archived-room [data-act="copyhandoff"]{display:none!important}
   body.archived-room #composer,body.archived-room #wakeHint,body.archived-room #watcherTop{display:none!important}
   body.archived-room .mreply,body.archived-room .m .rmbox{display:none!important}
   body.archived-room [data-act="reply"],body.archived-room [data-act="nudge"],body.archived-room [data-act="done"],body.archived-room [data-act="reopen"]{display:none!important}
@@ -880,13 +887,12 @@ function renderCtxBanner(){
   const fmt = n => Number(n || 0).toLocaleString('en-US');
   el.className = 'ctx-banner ' + (c.level || 'ok');
   el.style.display = 'flex';
+  el.title = '按房间消息条数和字数估算对话长度，仅作参考';
   if (c.level === 'orange') {
-    el.innerHTML = `<span class="ctx-tag">🟠 建议新开会话</span><span><b>距上次交接已 ${sh.messages} 条 / ${fmt(sh.chars)} 字</b>，超过 ${thr.room_msgs || 90} 条或 ${fmt(thr.room_chars || 30000)} 字；建议在任务卡点「交接卡」补齐后新开会话，完成后 <code>wire post --op handoff</code> 会自动重置基线。</span><span class="ctx-meta" title="${esc(c.note || '')}">体量代理 · 非 token</span>`;
+    el.innerHTML = `<span class="ctx-tag">👋 该换班啦</span><span><b>这段时间已经聊了 ${sh.messages} 条 / ${fmt(sh.chars)} 字</b>，AI 会越来越慢、也更费 token；点任务卡上的「复制接棒话术」，到原 Agent 新开会话粘贴，就能接着干、不丢任务。</span>`;
   } else if (c.level === 'yellow') {
-    el.innerHTML = `<span class="ctx-tag">🟡 会话偏长</span><span><b>有任务线程已超过 ${thr.thread_msgs || 60} 条或 ${fmt(thr.thread_chars || 20000)} 字</b>，可在任务卡点「交接卡 / 开场词」准备换班；只提醒，不阻断。</span><span class="ctx-meta" title="${esc(c.note || '')}">体量代理 · 非 token</span>`;
-  } else {
-    el.innerHTML = `<span class="ctx-tag">体量正常</span><span>距上次交接 ${sh.messages} 条 / ${fmt(sh.chars)} 字（单线程阈值 ${thr.thread_msgs || 60} 条或 ${fmt(thr.thread_chars || 20000)} 字）</span><span class="ctx-meta" title="${esc(c.note || '')}">体量代理 · 非 token</span>`;
-  }
+    el.innerHTML = `<span class="ctx-tag">💬 聊得有点久了</span><span><b>有任务已经聊得有点久了</b>，继续聊 AI 会更慢、更费 token；点「复制接棒话术」，到原 Agent 新开会话粘贴就能接着干。</span>`;
+  } else { el.style.display = 'none'; }
 }
 
 /* ---------- 排序 / 优先级 / 手动拖拽 ---------- */
@@ -1055,8 +1061,9 @@ function taskHtml(t){
   const ctxLvl = (t.context && t.context.level) || 'ok';
   const sz = t.size || {messages: t.msg_count || 0, chars: 0};
   const ctxBadge = ctxLvl !== 'ok'
-    ? `<span class="ctx-tag yellow" title="${esc((t.context && t.context.label) || '')}；按房间可见消息条数/字数估算，不是模型 token">⚠ 会话偏长 · ${sz.messages} 条 / ${Number(sz.chars || 0).toLocaleString('en-US')} 字</span>` : '';
-  const ctxActions = `<button class="btn tiny ctx" data-act="brief" data-t="${esc(t.thread)}" title="生成一页六段交接卡骨架并写盘（不进消息）">📝 交接卡</button><button class="btn tiny ctx" data-act="resume" data-t="${esc(t.thread)}" title="生成新会话开场词，复制即用">📋 开场词</button>`;
+    ? `<span class="ctx-tag yellow" title="这段对话已经比较长了，AI 响应会变慢、token 消耗会变高；点「复制接棒话术」可换到新会话接着干">💬 聊得有点久了</span>` : '';
+  const ctxActions = t.status !== 'done'
+    ? `<button class="btn tiny ctx${ctxLvl !== 'ok' ? ' hot' : ''}" data-act="copyhandoff" data-t="${esc(t.thread)}" title="复制接棒话术，到原 Agent 新开会话粘贴即可接着干">📋 复制接棒话术</button><button class="btn tiny ctx" data-act="brief" data-t="${esc(t.thread)}" title="查看这张一页交接卡（给 Agent 看的任务摘要）">📝 交接卡</button>` : '';
   const prio = PRIO_UI[t.priority] ? t.priority : 'P2';
   const tid = t.task_id ? '$' + t.task_id : '';
   const canDrag = state.sortMode === 'manual' && state.filter === 'all' && t.status !== 'done';
@@ -1065,7 +1072,7 @@ function taskHtml(t){
   const prioBadge = `<button type="button" class="t-prio prio-${prio}" data-prio-task="${esc(t.thread)}" title="点击修改优先级（当前 ${prio} ${PRIO_UI[prio].label}）">${prio} ${esc(PRIO_UI[prio].label)}</button>`;
   if (actions.includes('btn tiny right')) actions = actions.replace('<button class="btn tiny right"', ctxActions + '<button class="btn tiny right"');
   else actions += ctxActions;
-  const ctxDetail = `<div class="ctx-detail"><b>本线程体量：</b>${sz.messages} 条消息 / ${Number(sz.chars || 0).toLocaleString('en-US')} 字（按可见消息估算，不是模型 token）${ctxLvl !== 'ok' ? ' · ' + esc((t.context && t.context.label) || '') : ''}</div>`;
+  const ctxDetail = `<div class="ctx-detail"><b>对话长度：</b>${sz.messages} 条消息 / ${Number(sz.chars || 0).toLocaleString('en-US')} 字${ctxLvl !== 'ok' ? ' · 聊得有点久了，AI 响应会变慢、更费 token' : ''}。想换班时点「复制接棒话术」，到原 Agent 新开会话粘贴即可接着干。${t.status !== 'done' ? ` <button type="button" class="ctx-link" data-act="brief" data-t="${esc(t.thread)}">查看交接卡</button>` : ''}</div>`;
   const detail = open ? `<div class="t-detail">
       ${taskRefsHtml(t.thread)}
       ${ctxDetail}
@@ -1578,35 +1585,54 @@ document.addEventListener('click', async e => {
     if (r.error) return toast(r.error);
     toast('已重新唤起，已通知 ' + ((r.to || []).join(' '))); state.expanded.delete(thread); await loadAll(true); return;
   }
+  if (act === 'copyhandoff') {
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    let r = await api('/api/task/resume?project=' + encodeURIComponent(state.project) + '&ref=' + encodeURIComponent(thread));
+    if (r.error) { btn.disabled = false; return toast(r.error); }
+    if (String(r.card_path || '').includes('<')) {
+      const b = await post('/api/task/brief', {project: state.project, thread});
+      if (b.error) { btn.disabled = false; return toast('接棒话术还没准备好，请稍后再试'); }
+      r = await api('/api/task/resume?project=' + encodeURIComponent(state.project) + '&ref=' + encodeURIComponent(thread));
+    }
+    let text = (r.text || '').trim();
+    text += '\n\n（如果交接卡里还有【待填】，请先按回廊本线程的最新记录补齐再继续；前面已完成的事不用重做。）';
+    const copied = await copyText(text);
+    btn.disabled = false;
+    if (copied) {
+      btn.innerHTML = '✓ 已复制，去新会话粘贴';
+      btn.classList.add('copied');
+      toast('已复制开场词，到原 Agent 新开会话粘贴即可接着干');
+      setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 2600);
+    } else {
+      openModal(`<div class="mh"><h3>复制接棒话术（开场词） · $${esc(String(r.task_id || ''))}</h3><button class="mx" onclick="closeModal()" aria-label="关闭">×</button></div>
+        <div class="mb">
+          <p class="ctx-modal-note">三步接上，不丢任务：</p>
+          <ol class="ctx-steps">
+            <li><b>新开会话</b>：在原来那个 Agent 里新开一个会话。</li>
+            <li><b>粘贴开场词</b>：把下面这段接棒话术发出去。</li>
+            <li><b>自动接上</b>：它会先看交接卡、再上回廊巡一遍，接着做没完成的活。</li>
+          </ol>
+          <pre class="ctx-md" id="ctxMd">${esc(text)}</pre>
+        </div>
+        <div class="mf"><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn primary" id="ctxCopyBtn">复制这段话</button></div>`);
+      $('#ctxCopyBtn').onclick = async () => { if (await copyText(text)) { toast('已复制，去新会话粘贴即可'); closeModal(); } };
+    }
+    return;
+  }
   if (act === 'brief') {
     btn.disabled = true;
     const r = await post('/api/task/brief', {project: state.project, thread});
     btn.disabled = false;
     if (r.error) return toast(r.error);
-    openModal(`<div class="mh"><h3>交接卡骨架 · $${esc(String(r.task_id || ''))}</h3><button class="mx" onclick="closeModal()" aria-label="关闭">×</button></div>
+    openModal(`<div class="mh"><h3>交接卡 · $${esc(String(r.task_id || ''))}</h3><button class="mx" onclick="closeModal()" aria-label="关闭">×</button></div>
       <div class="mb">
-        <p class="ctx-modal-note">已写入文件：<code>${esc(r.path || '')}</code><br>补齐【待填】项后重置体量基线：<code>./bin/colon --as @你的身份 --project ${esc(state.project)} wire post --thread ${esc(thread)} --op handoff --ref ${esc(r.path || '')}</code></p>
+        <p class="ctx-modal-note">这是一页给 Agent 看的任务摘要，已存到：<code>${esc(r.path || '')}</code><br>新会话会先读它，再上回廊接着干；内容可由 Agent 继续补齐。</p>
         <pre class="ctx-md" id="ctxMd">${esc(r.markdown || '')}</pre>
       </div>
-      <div class="mf"><button class="btn ghost" id="ctxCopyPath">复制路径</button><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn primary" id="ctxCopyBtn">复制交接卡内容</button></div>`);
+      <div class="mf"><button class="btn ghost" id="ctxCopyPath">复制路径</button><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn primary" id="ctxCopyBtn">复制内容</button></div>`);
     $('#ctxCopyBtn').onclick = async () => { if (await copyText(r.markdown || '')) toast('已复制交接卡内容'); };
     $('#ctxCopyPath').onclick = async () => { if (await copyText(r.path || '')) toast('已复制交接卡路径'); };
-    await loadAll(true);
-    return;
-  }
-  if (act === 'resume') {
-    btn.disabled = true;
-    const r = await api('/api/task/resume?project=' + encodeURIComponent(state.project) + '&ref=' + encodeURIComponent(thread));
-    btn.disabled = false;
-    if (r.error) return toast(r.error);
-    const noCard = String(r.card_path || '').includes('<');
-    openModal(`<div class="mh"><h3>新会话开场词 · $${esc(String(r.task_id || ''))}</h3><button class="mx" onclick="closeModal()" aria-label="关闭">×</button></div>
-      <div class="mb">
-        <p class="ctx-modal-note">${noCard ? '还没生成交接卡：建议先点「交接卡」生成并补齐，再把这段开场词粘贴到新会话。' : '交接卡：<code>' + esc(r.card_path || '') + '</code>；把下面这段粘贴到新会话开场即可。'}</p>
-        <pre class="ctx-md" id="ctxMd">${esc(r.text || '')}</pre>
-      </div>
-      <div class="mf"><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn primary" id="ctxCopyBtn">复制开场词</button></div>`);
-    $('#ctxCopyBtn').onclick = async () => { if (await copyText(r.text || '')) toast('已复制开场词'); };
     return;
   }
   if (act === 'reply') {

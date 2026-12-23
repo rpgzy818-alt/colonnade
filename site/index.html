@@ -116,7 +116,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
         "纯 Python 标准库、本机运行、数据不上云端",
         "MIT 开源协议、一键复制给 Agent 自动安装",
         "高阶 AI 应用落地与团队 AI 解决方案定制",
-        "长任务体量提醒、一页交接卡与新会话开场词，换班不掉棒",
+        "长任务聊久了提醒换班，一键复制接棒话术，新会话粘贴继续干",
         "多 Agent 协作流程设计、AI 工作流编排与本地私有化部署",
         "面向团队的 AI 应用咨询、定制开发与上手培训"
       ],
@@ -773,28 +773,28 @@ ref=site/index.html:40  sha=a1b2c3d4  pct=70</div>
 <section id="context" class="bg-surface">
   <div class="wrap">
     <div class="sec-head">
-      <span class="eyebrow">Context Handoff</span>
-      <h2 class="h2">长任务不怕聊长：<br>到线提醒换班，交接不掉棒。</h2>
-      <p class="lead">回廊盯的不是模型内部 token，而是房间里精确可见的消息体量：聊到阈值就提醒换班；一页交接卡留下可验证的结论，一键开场词让新会话直接接棒。</p>
+      <span class="eyebrow">Long Chat? Hand Off.</span>
+      <h2 class="h2">聊久了 AI 会变慢，<br>点一下复制，换一棒接着干。</h2>
+      <p class="lead">同一个会话聊得越久，Agent 每次响应都要带上越来越长的历史——速度变慢、token 消耗变高，还容易忘事。回廊会在对话聊长时提醒你换班：点一下「复制接棒话术」（新会话的开场词），到原 Agent 新开会话粘贴，它就会自动接上进度继续干，不丢任务。</p>
     </div>
     <div class="ctx-grid">
       <div class="ctx-card">
-        <span class="tag">01 · 体量提醒</span>
-        <h3>到线就提醒，阈值随房间调</h3>
-        <p>单条线程或距上次交接的消息条数 / 字数到阈值，看板和信封就亮提示：可以准备换班了。只提醒、不强断、不自动清历史，节奏始终在你手里。</p>
+        <span class="tag">01 · 先提醒</span>
+        <h3>聊长了，它会提醒你换班</h3>
+        <p>任务卡亮起「聊得有点久了」的提示，不打断、也不清聊天记录。什么时候换班、要不要换，由你说了算。</p>
       </div>
       <div class="ctx-card">
-        <span class="tag">02 · 交接卡</span>
-        <h3>一页纸，只留下接得住的结论</h3>
-        <p><code>colon brief</code> 生成六段交接卡：目标与验收、已完成带指针、下一步、决策与已否决、未决、约束与回廊指针。写盘不进消息，完成后自动重置体量基线。</p>
+        <span class="tag">02 · 点一下复制</span>
+        <h3>点「复制接棒话术」，进度一起打包</h3>
+        <p>任务目标、做到哪、下一步做什么，连同交接卡位置一起复制走；不用翻聊天记录，也不用自己整理给下一个会话。</p>
       </div>
       <div class="ctx-card">
-        <span class="tag">03 · 开场词</span>
-        <h3>新会话粘贴即接棒</h3>
-        <p><code>colon resume</code> 一键复制开场词：先读交接卡、再上回廊巡一遍，只做未完成项，完成后回执；已完成与已否决都留在卡里，下一棒直接走对的路。</p>
+        <span class="tag">03 · 新会话粘贴</span>
+        <h3>到原 Agent 新开会话粘贴，自动接上</h3>
+        <p>新开一个会话，把复制的开场词粘进去；它会先读交接卡、再上回廊巡一遍，接着做没完成的活，之前做完的事不用重讲，任务不丢。</p>
       </div>
     </div>
-    <p class="qt-note"><b>说明：</b>回廊按房间可见消息精确统计体量（字数 ≠ token，仅作量级参考），规则全本地、零模型调用、不联网；不限制你聊多少，只在该换班时提醒你，并把交接做成一页可验证的纸。</p>
+    <p class="qt-note"><b>为什么更省：</b>新会话不用背着旧历史跑，每次回复更快、token 少花。进阶用户也可用命令行 <code>colon brief</code> / <code>colon resume</code>；规则都在本机运行，数据不出本机。</p>
   </div>
 </section>
 
