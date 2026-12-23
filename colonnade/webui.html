@@ -288,7 +288,7 @@
   .compose-hint em{font-style:normal;color:var(--muted)}
 
   /* @ 名单 */
-  #mentionPop{position:absolute;left:10px;bottom:calc(100% + 8px);width:280px;max-height:300px;overflow:auto;background:#fff;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 10px 30px rgba(16,26,24,.16);padding:6px;display:none;z-index:30}
+  #mentionPop{position:fixed;left:0;top:0;width:280px;max-height:300px;overflow:auto;background:#fff;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 10px 30px rgba(16,26,24,.16);padding:6px;display:none;z-index:30}
   #mentionPop.show{display:block}
   .mp-head{font-size:11px;color:var(--faint);padding:4px 8px 5px;display:flex;align-items:center}
   .mp-head span{margin-left:auto;font-family:var(--mono);font-size:10.5px}
@@ -495,7 +495,7 @@
       <button class="icon-btn at" id="btnAt" title="选人（可多选）">@</button>
       <button class="icon-btn" id="btnImg" title="选图片上传（也可以直接粘贴图片）">图片</button>
       <button class="icon-btn" id="btnFile" title="选文件：只记路径不传内容">文件</button>
-      <textarea id="cInput" rows="1" placeholder="输入消息内容，可 @ 成员或附加图片 / 文件…"></textarea>
+      <textarea id="cInput" rows="1" data-mention="1" placeholder="输入消息内容，可 @ 成员或附加图片 / 文件…"></textarea>
       <button class="send-btn" id="btnSend">发送</button>
     </div>
     <div class="compose-hint">
@@ -777,7 +777,7 @@ function taskHtml(t){
       ${msgs ? `<div class="blk">${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">暂无对话记录，仅同步到机面协同信号。</div>'}
       ${wires ? `<div class="blk"><h4>机面信号 · Agent 协同轨迹（已自动归并）</h4>${wires}</div>` : ''}
       <div class="reply">
-        <textarea data-draft="${esc(t.thread)}" placeholder="${t.status === 'waiting' ? '填写决策意见（会同步到房间记录），Agent 下次上桥即可查看' : '补充说明或反馈（会同步到房间记录），Agent 下次上桥即可查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
+        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（会同步到房间记录）；输入 @ 可提醒其他成员，Agent 下次上桥即可查看' : '补充说明或反馈（会同步到房间记录）；输入 @ 可提醒其他成员，Agent 下次上桥即可查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
     </div>` : '';
@@ -828,56 +828,97 @@ function swTab(tab){
   $('#msgsPane').style.display = tab === 'msgs' ? '' : 'none';
 }
 
-/* ---------- @ 选人 ---------- */
+/* ---------- @ 选人（底部输入框：多选；任务/记录回复框：点击即插入） ---------- */
 function renderMention(){
   const members = (state.room && state.room.members) || [];
-  const allOn = state.mentions.size === 0;
-  let html = `<div class="mp-head">选择收件人（可多选）<span>空格 确认</span></div>
+  const insert = state.mpMode === 'insert';
+  const allOn = !insert && state.mentions.size === 0;
+  let html = `<div class="mp-head">${insert ? '选择要 @ 的成员（点击即插入）' : '选择收件人（可多选）<span>空格 确认</span>'}</div>
     <div class="mp-item all ${allOn ? 'on' : ''}" data-m="@all"><span class="av">ALL</span><span>所有人 @all</span><span class="ck">✓</span></div>
     <div class="mp-sep"></div>`;
   if (members.length) {
-    html += members.map(m => `<div class="mp-item ${state.mentions.has(m.agent) ? 'on' : ''}" data-m="${esc(m.agent)}">
+    html += members.map(m => `<div class="mp-item ${!insert && state.mentions.has(m.agent) ? 'on' : ''}" data-m="${esc(m.agent)}">
       <span class="av">${esc(m.agent.replace('@','').slice(0,2).toUpperCase())}</span><span>${esc(m.agent)}</span>
       ${m.role ? `<span class="rl">${esc(m.role)}</span>` : '<span class="rl"></span>'}<span class="ck">✓</span></div>`).join('');
   } else {
     html += '<div class="mp-empty">当前房间暂无成员，请先邀请 Agent 加入。</div>';
   }
-  html += '<div class="mp-foot">点击成员可多选 · 未选择时默认发送给 @all</div>';
+  html += `<div class="mp-foot">${insert ? '插入后会在回复里 @ 到该成员' : '点击成员可多选 · 未选择时默认发送给 @all'}</div>`;
   $('#mentionPop').innerHTML = html;
   $('#mentionPop').querySelectorAll('.mp-item').forEach(el => el.onclick = () => {
     const m = el.dataset.m;
+    if (insert) { insertMentionText(m); return; }
     if (m === '@all') { state.mentions.clear(); }
     else {
       if (state.mentions.has(m)) state.mentions.delete(m); else state.mentions.add(m);
     }
     renderMention(); updateToHint();
   });
-  updateToHint();
+  if (!insert) updateToHint();
 }
 function updateToHint(){
   const arr = state.mentions.size ? [...state.mentions] : ['@all'];
   $('#toHint').textContent = arr.join(' ');
 }
-function openMention(){
-  state.mpOpen = true; renderMention(); $('#mentionPop').classList.add('show');
+function positionMention(){
+  const pop = $('#mentionPop'), el = state.mpTargetEl || $('#cInput'); if (!el) return;
+  pop.style.visibility = 'hidden'; pop.classList.add('show');
+  const r = el.getBoundingClientRect(), pw = pop.offsetWidth || 280, ph = pop.offsetHeight || 260;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
+  let top = r.top - ph - 8; if (top < 8) top = Math.min(window.innerHeight - ph - 8, r.bottom + 8);
+  pop.style.left = left + 'px'; pop.style.top = Math.max(8, top) + 'px'; pop.style.visibility = 'visible';
 }
-function closeMention(){ state.mpOpen = false; $('#mentionPop').classList.remove('show'); }
+function openMention(el){
+  state.mpTargetEl = el || $('#cInput');
+  state.mpMode = (state.mpTargetEl.id === 'cInput') ? 'multi' : 'insert';
+  state.mentions.clear(); state.mpOpen = true;
+  renderMention(); positionMention();
+}
+function closeMention(){ state.mpOpen = false; state.mpMode = null; $('#mentionPop').classList.remove('show'); }
+function stripTriggerAt(ta){
+  let v = ta.value; const pos = ta.selectionStart != null ? ta.selectionStart : v.length;
+  if (pos > 0 && v[pos - 1] === '@') { ta.value = v.slice(0, pos - 1) + v.slice(pos); ta.selectionStart = ta.selectionEnd = pos - 1; }
+}
+function syncDraftFromEl(ta){
+  if (ta.dataset.draft) state.drafts[ta.dataset.draft] = ta.value;
+  if (ta.dataset.rdraft) state.msgDrafts[ta.dataset.rdraft] = ta.value;
+}
+function insertMentionText(agent){
+  const ta = state.mpTargetEl || $('#cInput');
+  stripTriggerAt(ta);
+  const text = agent + ' ';
+  const p = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+  ta.value = ta.value.slice(0, p) + text + ta.value.slice(ta.selectionEnd != null ? ta.selectionEnd : p);
+  const np = p + text.length; ta.selectionStart = ta.selectionEnd = np;
+  syncDraftFromEl(ta); closeMention(); ta.focus(); if (ta.id === 'cInput') autoGrow(ta);
+}
 function confirmMention(){
   if (!state.mpOpen) return;
-  let ta = $('#cInput');
-  // 去掉触发弹窗时敲下的那个 @
-  let v = ta.value;
-  const pos = ta.selectionStart != null ? ta.selectionStart : v.length;
-  if (pos > 0 && v[pos - 1] === '@') {
-    v = v.slice(0, pos - 1) + v.slice(pos);
-    ta.value = v; ta.selectionStart = ta.selectionEnd = pos - 1;
+  if (state.mpMode === 'insert') {
+    if (state.mentions.size) { insertMentionText([...state.mentions][0]); } else closeMention();
+    return;
   }
+  const ta = state.mpTargetEl || $('#cInput');
+  stripTriggerAt(ta);
   const arr = state.mentions.size ? [...state.mentions] : ['@all'];
   const text = arr.join(' ') + ' ';
   const p = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
   ta.value = ta.value.slice(0, p) + text + ta.value.slice(ta.selectionEnd != null ? ta.selectionEnd : p);
   const np = p + text.length; ta.selectionStart = ta.selectionEnd = np;
   closeMention(); ta.focus(); autoGrow(ta);
+}
+function roomMemberNames(){ return ((state.room && state.room.members) || []).map(m => m.agent); }
+function targetsFromText(body){
+  const names = new Set(roomMemberNames());
+  const found = String(body || '').match(/@[A-Za-z0-9_\u4e00-\u9fa5-]+/g) || [];
+  return [...new Set(found)].filter(x => x === '@all' || names.has(x));
+}
+function resolveTargets(body, chosen, fallback){
+  const names = roomMemberNames();
+  let arr = [...new Set([...(chosen || []), ...targetsFromText(body)])].filter(x => x === '@all' || names.includes(x));
+  if (arr.includes('@all')) return ['@all'];
+  if (!arr.length) { const fb = fallback ? (Array.isArray(fallback) ? fallback : [fallback]) : ['@all']; arr = fb; }
+  return arr.length ? arr : ['@all'];
 }
 
 /* ---------- 输入区：附件 / 图片 / 发送 ---------- */
@@ -910,10 +951,8 @@ async function sendMessage(){
   if (!(state.room && state.room.members && state.room.members.length)) {
     toast('当前房间暂无成员，请先按右上角「邀请 Agent 加入」的指引接入'); return;
   }
-  let to = state.mentions.size ? [...state.mentions] : ['@all'];
-  // 只允许发给本房间成员
-  const ok = new Set(state.room.members.map(m => m.agent));
-  to = to.filter(x => x === '@all' || ok.has(x)); if (!to.length) to = ['@all'];
+  // 收件人 = 选择器选中 + 正文里敲的 @成员（只认本房间成员；@all 优先）
+  const to = resolveTargets(body, [...state.mentions], ['@all']);
   const refs = state.refs.map(r => r.kind === 'img' ? r.url : ({type:'file', name:r.name, path:r.path}));
   $('#btnSend').disabled = true;
   const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', body, refs});
@@ -1087,10 +1126,12 @@ document.addEventListener('click', async e => {
     const ta = document.querySelector(`textarea[data-draft="${CSS.escape(thread)}"]`);
     const body = ta ? ta.value.trim() : '';
     if (!body) return toast('请先填写内容');
-    const r = await post('/api/send', {sender:'@human', project: state.project, to: (task && task.owner) || '@all', kind:'say', thread, body});
+    const to = resolveTargets(body, [], [(task && task.owner) || '@all']);
+    const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', thread, body});
     if (r.error) return toast(r.error);
     state.drafts[thread] = ''; if (ta) ta.value = '';
-    toast('已发送'); await loadAll(true); return;
+    closeMention();
+    toast('已发送给 ' + to.join(' ')); await loadAll(true); return;
   }
 });
 document.addEventListener('input', e => {
@@ -1098,10 +1139,16 @@ document.addEventListener('input', e => {
   if (ta) state.drafts[ta.dataset.draft] = ta.value;
   const rt = e.target.closest('textarea[data-rdraft]');
   if (rt) state.msgDrafts[rt.dataset.rdraft] = rt.value;
+  const mt = e.target.closest('textarea[data-mention]');
+  if (mt && mt.id !== 'cInput' && mt.value[mt.selectionStart - 1] === '@' && !state.mpOpen) openMention(mt);
 });
 document.addEventListener('keydown', e => {
   const rt = e.target.closest('textarea[data-rdraft]');
-  if (rt && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(+rt.dataset.rdraft); }
+  if (state.mpOpen && e.target === state.mpTargetEl && state.mpMode === 'insert') {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); closeMention(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); closeMention(); return; }
+  }
+  if (rt && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !state.mpOpen) { e.preventDefault(); sendReply(+rt.dataset.rdraft); }
 });
 
 /* 房间记录内联回复 */
@@ -1110,8 +1157,9 @@ async function sendReply(id){
   const ta = document.querySelector(`textarea[data-rdraft="${id}"]`);
   const body = ta ? ta.value.trim() : '';
   if (!body) { toast('请先填写回复内容'); if (ta) ta.focus(); return; }
-  const target = m.sender === '@human' ? '@all' : m.sender;
-  const r = await post('/api/send', {sender:'@human', project: state.project, to: [target], kind:'say', body, thread: m.thread || null});
+  const fallback = m.sender === '@human' ? '@all' : m.sender;
+  const to = resolveTargets(body, [], [fallback]);
+  const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', body, thread: m.thread || null});
   if (r.error) return toast(r.error + (r.hint ? '：' + r.hint : ''));
   state.msgDrafts[id] = ''; state.replyMsgId = null;
   toast(r.resolved ? '已回复，相关待决策已结清' : '已回复');
@@ -1188,7 +1236,7 @@ $('#tabMsgs').onclick = () => swTab('msgs');
 $('#cInput').addEventListener('input', e => {
   autoGrow(e.target);
   const ta = e.target;
-  if (ta.value[ta.selectionStart - 1] === '@' && !state.mpOpen) openMention();
+  if (ta.value[ta.selectionStart - 1] === '@' && !state.mpOpen) openMention(ta);
 });
 $('#cInput').addEventListener('keydown', e => {
   if (e.key === ' ' && state.mpOpen) { e.preventDefault(); confirmMention(); return; }
@@ -1201,9 +1249,9 @@ $('#cInput').addEventListener('paste', e => {
   for (const it of items) { if (it.type && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) imgs.push(f); } }
   if (imgs.length) { e.preventDefault(); imgs.forEach(uploadImage); }
 });
-$('#btnAt').onclick = e => { e.stopPropagation(); if (state.mpOpen) closeMention(); else { openMention(); $('#cInput').focus(); } };
+$('#btnAt').onclick = e => { e.stopPropagation(); if (state.mpOpen) closeMention(); else { openMention($('#cInput')); $('#cInput').focus(); } };
 document.addEventListener('click', e => {
-  if (state.mpOpen && !e.target.closest('#mentionPop') && !e.target.closest('#btnAt')) closeMention();
+  if (state.mpOpen && !e.target.closest('#mentionPop') && !e.target.closest('#btnAt') && !e.target.closest('textarea[data-mention]')) closeMention();
 });
 $('#btnImg').onclick = () => $('#fileImg').click();
 $('#fileImg').onchange = e => { [...e.target.files].forEach(uploadImage); e.target.value = ''; };
