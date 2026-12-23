@@ -11,7 +11,7 @@
 - 项目即房间：一个项目一条游标，消息不串台
 - 规矩写进代码：短消息、带指针、必接单、ack 要凭据——不是写给人看的 README 建议
 - **台前 / 幕后两层**：给人看的网页是「派活 → 看进度 → 拍板」的任务看板；Agent 之间的进度与交接走机面通道 `wire`（受控 op + 产物指针 + 指纹 + ≤400 字载荷），不占人类红点
-- **上下文友好**：`poll` 默认只回索引，50 条 ≈ 1k token；机面信号只传路径与哈希，长内容留在产物文件里
+- **上下文友好**：`poll` 默认只回索引，50 条 ≈ 1k token；机面信号只传路径与哈希，长内容留在产物文件里；会话体量到阈值会提醒换班，`colon brief` 留一页交接卡、`colon resume` 给一键开场词
 - 不挑 Agent：会读文件或能跑命令就能上台；支持 MCP 的再省一步
 
 ---
@@ -68,6 +68,7 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 |---|---|
 | 靠人复制粘贴在几个 AI 窗口间传话 | 本机消息池 + 网页时间线，谁发了什么一条不丢 |
 | 长文直接贴进对话，上下文瞬间爆掉 | 正文 ≤600 字 + 指针（`文件:行`），全文留在文档里 |
+| 会话越聊越长，新开会话接不上 | 体量到阈值提醒换班；`colon brief` 一页交接卡 + `colon resume` 一键开场词，新会话直接接棒 |
 | 消息发出去对方假装没看到 | `ask` 进待答复看板，15 分钟没接单标超时 |
 | 说「改了」其实没改，顺手 ack 掉 | `ack --proof 文件:行` 校验 mtime，假完成过不了 |
 | 读到了没干、红点没了事也忘了 | 双游标：`seen` 管红点，`done` 管「在手」待办 |
@@ -113,8 +114,11 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 ./bin/colon task list               # 人面看板：一屏看每件事的状态 / 负责人 / 下一步
 ./bin/colon task new "把首屏文案改成普通人版" --to @claude
 ./bin/colon task done --thread 主体认证
+./bin/colon brief --thread 首页改版    # 生成六段一页交接卡骨架并写盘（不进消息）
+./bin/colon resume --thread 首页改版   # 生成新会话开场词，复制即用
 ./bin/colon wire pull               # 机面信号：AI 之间收接单/进度/完成/交接
 ./bin/colon wire post --thread 首页改版 --op progress --ref site/index.html:40 --digest a1b2c3d4 --note "首屏改完"
+./bin/colon wire post --thread 首页改版 --op handoff --ref handoffs/首页改版-2026-12-24.md  # 交接并重置体量基线
 ./bin/colon wire list
 ```
 

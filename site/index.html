@@ -116,6 +116,7 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
         "纯 Python 标准库、本机运行、数据不上云端",
         "MIT 开源协议、一键复制给 Agent 自动安装",
         "高阶 AI 应用落地与团队 AI 解决方案定制",
+        "长任务体量提醒、一页交接卡与新会话开场词，换班不掉棒",
         "多 Agent 协作流程设计、AI 工作流编排与本地私有化部署",
         "面向团队的 AI 应用咨询、定制开发与上手培训"
       ],
@@ -479,6 +480,13 @@ section { padding: 92px 0; }
   .qt-card .tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 11px;background:var(--surface);color:var(--muted)}
   .qt-card.new{border-color:#F0D3B4;background:linear-gradient(160deg,#FFF7EE,#fff 55%,#F2FAF7)}
   .qt-card.new .tag{background:var(--accent-soft);color:var(--accent-2)}
+  .ctx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:8px}
+  .ctx-card{border:1px solid var(--line);border-radius:18px;padding:22px 24px;background:#fff}
+  .ctx-card .tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 11px;background:var(--accent-soft);color:var(--accent-2)}
+  .ctx-card h3{margin:10px 0 10px;font-size:17px;line-height:1.45}
+  .ctx-card p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.75}
+  .ctx-card code{font-family:var(--mono);font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--accent-2)}
+  @media(max-width:760px){.ctx-grid{grid-template-columns:1fr}}
   .qt-card .bigbar{height:12px;border-radius:99px;background:#EADFD1;overflow:hidden}
   .qt-card .bigbar i{display:block;height:100%;background:#E7B37C;border-radius:99px}
   .qt-card .team{display:flex;gap:8px}
@@ -758,6 +766,35 @@ ref=site/index.html:40  sha=a1b2c3d4  pct=70</div>
       </div>
     </div>
     <p class="qt-note"><b>说明：</b>回廊不接触你的账号，也不会改动任何额度数字；它只是让「分工 + 交接」顺理成章——任务被拆成一件件小事，几份免费额度 / 签到活跃度也就自然拼到了一起。</p>
+  </div>
+</section>
+
+<!-- ===== 换班交接 ===== -->
+<section id="context" class="bg-surface">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Context Handoff</span>
+      <h2 class="h2">长任务不怕聊长：<br>到线提醒换班，交接不掉棒。</h2>
+      <p class="lead">回廊盯的不是模型内部 token，而是房间里精确可见的消息体量：聊到阈值就提醒换班；一页交接卡留下可验证的结论，一键开场词让新会话直接接棒。</p>
+    </div>
+    <div class="ctx-grid">
+      <div class="ctx-card">
+        <span class="tag">01 · 体量提醒</span>
+        <h3>到线就提醒，阈值随房间调</h3>
+        <p>单条线程或距上次交接的消息条数 / 字数到阈值，看板和信封就亮提示：可以准备换班了。只提醒、不强断、不自动清历史，节奏始终在你手里。</p>
+      </div>
+      <div class="ctx-card">
+        <span class="tag">02 · 交接卡</span>
+        <h3>一页纸，只留下接得住的结论</h3>
+        <p><code>colon brief</code> 生成六段交接卡：目标与验收、已完成带指针、下一步、决策与已否决、未决、约束与回廊指针。写盘不进消息，完成后自动重置体量基线。</p>
+      </div>
+      <div class="ctx-card">
+        <span class="tag">03 · 开场词</span>
+        <h3>新会话粘贴即接棒</h3>
+        <p><code>colon resume</code> 一键复制开场词：先读交接卡、再上回廊巡一遍，只做未完成项，完成后回执；已完成与已否决都留在卡里，下一棒直接走对的路。</p>
+      </div>
+    </div>
+    <p class="qt-note"><b>说明：</b>回廊按房间可见消息精确统计体量（字数 ≠ token，仅作量级参考），规则全本地、零模型调用、不联网；不限制你聊多少，只在该换班时提醒你，并把交接做成一页可验证的纸。</p>
   </div>
 </section>
 

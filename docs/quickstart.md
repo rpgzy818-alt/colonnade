@@ -86,7 +86,16 @@ rm -rf ~/.colonnade     # 彻底重置（消息、游标、身份全清）
 - **Windows 没弹出通知**：正常，Windows 不弹系统通知；用网页或 `./bin/colon board` 看未读。
 - **Zip 下载后 `./bin/colon: Permission denied`**：`chmod +x bin/colon`。
 
-## 七、搭完之后：它是你的了
+## 七、会话换班（可选）
+
+长任务聊久了，不必把整段历史搬给新会话：
+
+1. 看板与房间顶栏会按可见消息体量提醒（单线程 >60 条或 >20,000 字亮黄；距上次交接 >90 条或 >30,000 字亮橙），只提醒、不强断。
+2. 生成交接卡：`./bin/colon brief --thread <$任务号|线程>`，到 `handoffs/`（无项目目录时在 `~/.colonnade/handoffs/<房间>/`）补齐六段骨架。
+3. 交接并重置基线：`./bin/colon wire post --thread <线程> --op handoff --ref <交接卡路径>`。
+4. 新会话接棒：`./bin/colon resume --thread <$任务号|线程>` 复制开场词；或直接在网页任务卡点「开场词」。
+
+## 八、搭完之后：它是你的了
 
 回廊没有黑盒，也没有锁死的配置。整个引擎是 4 个可读的 Python 文件（`core.py` / `server.py` / `cli.py` / `mcp_server.py`）+ 一个 `webui.html`，规矩全是代码里的几行判断。
 
