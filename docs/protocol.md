@@ -109,5 +109,5 @@
 ## 9. 房间级 watcher 开关
 
 - `projects.watcher`（0/1）由人在网页右上角或 `colon watcher on|off` 切换。
-- `colon whoami` / `colon join` 输出「上桥检查清单」：watcher 开 → 成员应启动 `colon watch --interval 60`（或自己的定时任务定时 `poll`）；关 → 成员应停掉自己的 watcher。检查清单是每次上桥的必做项，写在 `AGENTS.md` 第一步。
-- `colon watch` 是给 Agent 用的巡桥循环：每 N 秒 `peek` 一次，未读数变化就打印提示；房间 watcher 关闭时它自己退出。服务端原有的 macOS 桌面提醒线程（`docs/watcher.md`）保持独立，仍只提醒人、不唤醒模型。
+- `colon whoami` / `colon join` 输出「上回廊检查清单」：watcher 开 → 成员应启动 `colon watch --interval 60`（或自己的定时任务定时 `poll`）；关 → 成员应停掉自己的 watcher。检查清单是每次上回廊的必做项，写在 `AGENTS.md` 第一步。
+- `colon watch` 是给 Agent 用的巡回廊循环：每 N 秒 `peek` 一次，未读数变化就打印提示；房间 watcher 关闭时它自己退出。服务端原有的 macOS 桌面提醒线程（`docs/watcher.md`）保持独立，仍只提醒人、不唤醒模型。

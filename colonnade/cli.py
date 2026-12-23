@@ -106,7 +106,7 @@ def _short(text, n):
 # ------------------------------------------------------------ 服务管理
 
 def _health():
-    """只认自家服务：端口上若是别的服务（例如老的桥），不能当成回廊已在运行。"""
+    """只认自家服务：端口上若是别的服务（例如老的回廊服务），不能当成回廊已在运行。"""
     try:
         with urllib.request.urlopen(HUB + "/api/health", timeout=2) as r:
             d = json.loads(r.read().decode("utf-8"))
@@ -298,7 +298,7 @@ def _room_brief(args, proj):
 
 
 def _print_checklist(args, proj, who=None):
-    """上桥检查清单：身份 / 房间内职责 / watcher 状态 / 未读。"""
+    """上回廊检查清单：身份 / 房间内职责 / watcher 状态 / 未读。"""
     room = _room_brief(args, proj)
     if not room:
         return
@@ -307,7 +307,7 @@ def _print_checklist(args, proj, who=None):
     for m in room.get("members") or []:
         if m["agent"] == me:
             role = m.get("role") or ""
-    print("上桥检查清单（%s · %s）" % (room["name"], room["key"]))
+    print("上回廊检查清单（%s · %s）" % (room["name"], room["key"]))
     print("  1. 身份：%s%s" % (me or "未设置", ("　房间内职责：" + role + "（进入即按此身份说话办事）") if role else "　房间内职责：未设定（先按用户当次指令办事；可在成员列表「管理」设置，或运行 colon role %s \"你的职责\" 补充）" % (me or "@你的名字")))
     if room.get("watcher"):
         print("  2. watcher：开 → 支持后台任务完成通知的客户端挂 `./bin/colon watch --wake-once --interval 15`（@自己 / @all 即退出并唤起会话）；其他环境用 `./bin/colon watch --interval 60` 或定时 `colon poll`")
@@ -423,10 +423,10 @@ def cmd_watcher(args):
     r = _http("POST", "/api/room/update", {"key": proj, "watcher": args.state == "on"})
     _die_if_error(r)
     if r.get("watcher"):
-        print("房间 %s 的 watcher 已开启：成员上桥时会看到「挂 watcher / 定时巡桥」的检查项。本机先挂上：" % proj)
+        print("房间 %s 的 watcher 已开启：成员上回廊时会看到「挂 watcher / 定时巡回廊」的检查项。本机先挂上：" % proj)
         print("  ./bin/colon watch --interval 60 &")
     else:
-        print("房间 %s 的 watcher 已关闭：成员上桥时应停掉自己的 watcher。" % proj)
+        print("房间 %s 的 watcher 已关闭：成员上回廊时应停掉自己的 watcher。" % proj)
 
 
 def _wake_lock_path(who):
@@ -434,7 +434,7 @@ def _wake_lock_path(who):
 
 
 def _acquire_wake_lock(who):
-    """单实例锁：同一 Agent 不允许挂出两个巡桥进程；陈旧锁自动清理。"""
+    """单实例锁：同一 Agent 不允许挂出两个巡回廊进程；陈旧锁自动清理。"""
     path = _wake_lock_path(who)
     for _ in range(2):
         try:
@@ -456,8 +456,8 @@ def _acquire_wake_lock(who):
                 continue
             except PermissionError:
                 pass
-            raise SystemExit("✗ 已有巡桥进程（pid=%d），不重复挂载；锁：%s" % (pid, path))
-    raise SystemExit("✗ 巡桥锁异常，请检查 %s" % path)
+            raise SystemExit("✗ 已有巡回廊进程（pid=%d），不重复挂载；锁：%s" % (pid, path))
+    raise SystemExit("✗ 巡回廊锁异常，请检查 %s" % path)
 
 
 def _release_wake_lock(path, pid=None):
@@ -497,7 +497,7 @@ def _wake_envelope(peek, args, who, proj):
 
 
 def cmd_watch(args):
-    """挂 watcher：定时巡桥；--wake-once 时见 @自己/@all 新消息即打印信封并正常退出，供客户端完成通知唤醒会话。"""
+    """挂 watcher：定时巡回廊；--wake-once 时见 @自己/@all 新消息即打印信封并正常退出，供客户端完成通知唤醒会话。"""
     who = _identity(args)
     proj = _project(args)
     wake_once = bool(getattr(args, "wake_once", False))
@@ -902,9 +902,9 @@ def build_parser():
     sp = add("watcher", cmd_watcher, "房间 watcher 开关：on / off")
     sp.add_argument("state", choices=["on", "off"])
 
-    sp = add("watch", cmd_watch, "挂 watcher：定时巡桥，有新活就提示（Ctrl-C 停）")
+    sp = add("watch", cmd_watch, "挂 watcher：定时巡回廊，有新活就提示（Ctrl-C 停）")
     sp.add_argument("--wake-once", action="store_true", help="见 @自己/@all 新消息即打印信封并正常退出，供后台任务完成通知唤醒会话")
-    sp.add_argument("--interval", type=int, default=None, help="巡桥间隔秒数（--wake-once 默认 15，普通默认 60，最小 5）")
+    sp.add_argument("--interval", type=int, default=None, help="巡回廊间隔秒数（--wake-once 默认 15，普通默认 60，最小 5）")
 
     sp = add("send", cmd_send, "发言：colon send @buddy \"正文\" --kind ask --thread 话题")
     sp.add_argument("to")

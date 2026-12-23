@@ -45,7 +45,7 @@
         5) 要回话：./bin/colon send @对方 "结论 + 指针 + 要你做什么" --kind say|ask|handoff|blocker --thread <话题>
         6) 必回一句：处理后在本线程回结论/进度；没有待办也回一句「收到，当前无待办」
 【红线】正文 ≤600 字；ask/handoff/blocker 必须带 thread 和指针（文件:行 / §小节 / #id / 链接）；
-        没干完不许 ack；不要循环轮询等回复；我没喊你时不要主动巡桥。
+        没干完不许 ack；不要循环轮询等回复；我没喊你时不要主动巡回廊。
 【现在】请先运行 ./bin/colon whoami 和 ./bin/colon poll，把结果告诉我。
 ```
 

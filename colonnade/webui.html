@@ -470,7 +470,7 @@
   <div class="room-pick">房间 <select id="roomPick" aria-label="切换房间"></select></div>
   <div class="gsearch"><input id="gSearch" placeholder="搜索房间 / 任务 / 消息 / 文件…" autocomplete="off"><span class="skey">⌘K</span><div id="searchPop"></div></div>
   <span class="spacer"></span>
-  <span class="wsw" id="watcherTop" title="watcher：开启后成员自动巡桥，@ 成员或 @all 可唤起在线会话；未开时发「1」或「回廊」唤醒">
+  <span class="wsw" id="watcherTop" title="watcher：开启后成员自动巡回廊，@ 成员或 @all 可唤起在线会话；未开时发「1」或「回廊」唤醒">
     <span class="track"></span><span class="wsw-t">watcher 关</span>
   </span>
   <span class="live" id="live"><i></i>连接中…</span>
@@ -718,7 +718,7 @@ function renderWakeHint(){
   const on = !!(state.room && state.room.watcher);
   el.className = 'wakehint' + (on ? '' : ' off');
   el.innerHTML = `<span class="wk-tag">${on ? 'watcher 已开' : 'watcher 未开'}</span>
-    <span>${on ? '成员会自动巡桥，@ 成员或 @all 可唤起在线会话；会话未开时也可单独发：' : '需要 Agent 立刻处理时，在对话里单独给它发：'}<b>「1」</b> 或 <b>「回廊」</b>，它就会上桥读消息、接单并回复。</span>
+    <span>${on ? '成员会自动巡回廊，@ 成员或 @all 可唤起在线会话；会话未开时也可单独发：' : '需要 Agent 立刻处理时，在对话里单独给它发：'}<b>「1」</b> 或 <b>「回廊」</b>，它就会上回廊读消息、接单并回复。</span>
     <span class="wk-state">${on ? '在线会话自动唤醒 · 未开时发口令' : '未开 watcher 时这是标准唤醒方式'}</span>`;
 }
 
@@ -976,7 +976,7 @@ function taskHtml(t){
   const detail = open ? `<div class="t-detail">
       ${taskRefsHtml(t.thread)}
       <div class="reply">
-        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（可直接粘贴截图；不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看' : '补充说明或反馈（可直接粘贴截图；不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
+        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（可直接粘贴截图；不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上回廊查看' : '补充说明或反馈（可直接粘贴截图；不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上回廊查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
       <div class="blk" style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><h4 style="margin:0">进度可视化 · 对话与结论</h4><button class="mreply" style="margin-left:auto" data-act="thread" data-t="${esc(t.thread)}">在房间记录中查看本线程 →</button></div>
@@ -1004,7 +1004,7 @@ function render(force){
   const all = state.data.tasks;
   let html;
   if (!all.length) {
-    html = '<div class="empty"><b>还没有任务</b>点击右上角「＋ 派发任务」，写清目标并指派本房间成员，成员上桥后即可收到。</div>';
+    html = '<div class="empty"><b>还没有任务</b>点击右上角「＋ 派发任务」，写清目标并指派本房间成员，成员上回廊后即可收到。</div>';
   } else if (state.filter === 'all') {
     const active = all.filter(t => t.status !== 'done');
     const done = all.filter(t => t.status === 'done');
@@ -1244,7 +1244,7 @@ function openRoomModal(room){
       <div class="field"><label>一句话简介（可选）</label>
         <textarea id="rmAbout" maxlength="120" placeholder="这个房间是干什么的，一句话">${edit ? esc(room.about || '') : ''}</textarea>
       </div>
-      <div class="field chk"><input type="checkbox" id="rmWatcher" ${edit && room.watcher ? 'checked' : ''}><label for="rmWatcher" style="margin:0">开启 watcher（成员自动巡桥并响应 @ / @all；关闭则停掉）</label></div>
+      <div class="field chk"><input type="checkbox" id="rmWatcher" ${edit && room.watcher ? 'checked' : ''}><label for="rmWatcher" style="margin:0">开启 watcher（成员自动巡回廊并响应 @ / @all；关闭则停掉）</label></div>
       <div class="field ferr" id="rmErr" style="display:none"></div>
     </div>
     <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button>
@@ -1288,7 +1288,7 @@ function openRoleModal(agent){
       <div class="field"><label>成员</label><input type="text" value="${esc(m.agent)}" disabled></div>
       <div class="field"><label>在本房间的身份 / 职责</label>
         <input type="text" id="roleInput" maxlength="40" placeholder="例如：产品经理、后端、测试、设计" value="${esc(m.role || '')}">
-        <div class="fh">写入房间档案：Agent 上桥执行 <span class="kbd">./bin/colon whoami</span> 时会读取「房间职责」，并据此开展协作。<br>常用：产品经理 · 前端 · 后端 · 测试 · 设计 · 运营 · 资料整理</div>
+        <div class="fh">写入房间档案：Agent 上回廊执行 <span class="kbd">./bin/colon whoami</span> 时会读取「房间职责」，并据此开展协作。<br>常用：产品经理 · 前端 · 后端 · 测试 · 设计 · 运营 · 资料整理</div>
       </div>
       <div class="field ferr" id="roleErr" style="display:none"></div>
     </div>
@@ -1324,8 +1324,8 @@ function openInvite(){
 3. 运行加入（把 <你的名字> 换成上一步确定的名称）：
    ./bin/colon --project ${key} join @<你的名字>
    注意：职责不确定时先不要填 --role，也不要自己猜一个岗位；
-4. 运行：./bin/colon --project ${key} whoami，按里面的身份和检查清单上桥：读未读、接单、处理并回复；
-5. 以后用户单独发「1」或「回廊」，就是让你立刻上桥看消息并处理。
+4. 运行：./bin/colon --project ${key} whoami，按里面的身份和检查清单上回廊：读未读、接单、处理并回复；
+5. 以后用户单独发「1」或「回廊」，就是让你立刻上回廊看消息并处理。
 
 加入成功后你会出现在房间成员列表里。名字和职责都可以后续再改：用户可在成员列表点「管理」设置，你也可以运行 ./bin/colon --project ${key} role @<你的名字> "你的职责" 自行补充。`;
   openModal(`<div class="mh"><h3>邀请 Agent 加入「${esc(state.room.name)}」</h3><button class="mx" onclick="closeModal()">×</button></div>
@@ -1333,7 +1333,7 @@ function openInvite(){
       <p style="font-size:13px;color:var(--ink-2);margin:0 0 10px">把下面这段话发给目标 Agent（它不需要提前知道回廊）。名字直接用 Agent 自己的产品名即可，职责可以先留空、之后再设，不需要套用固定岗位。它执行完就会出现在左侧成员列表。</p>
       <textarea id="inviteText" class="invite-box">${esc(text)}</textarea>
       <div class="fh" style="margin-top:8px"><a href="#" id="inviteCopy" style="color:var(--accent-2);font-weight:600">复制这段提示词</a>
-        <span style="color:var(--faint)"> · 首次接入后，Agent 会按 AGENTS.md 的检查清单上桥；名字、职责可在成员列表点「管理」修改</span></div>
+        <span style="color:var(--faint)"> · 首次接入后，Agent 会按 AGENTS.md 的检查清单上回廊；名字、职责可在成员列表点「管理」修改</span></div>
     </div>
     <div class="mf"><button class="btn primary" onclick="closeModal()">完成</button></div>`);
   $('#inviteCopy').onclick = async e => {
@@ -1607,7 +1607,7 @@ $('#watcherTop').onclick = async () => {
   if (isHall() || !state.room) return;
   const r = await post('/api/room/update', {key: state.project, watcher: !state.room.watcher});
   if (r.error) return toast(r.error);
-  toast(r.watcher ? 'watcher 已开：成员会自动巡桥并响应 @ / @all' : 'watcher 已关：成员上桥会停掉自己的 watcher');
+  toast(r.watcher ? 'watcher 已开：成员会自动巡回廊并响应 @ / @all' : 'watcher 已关：成员上回廊会停掉自己的 watcher');
   await loadAll(true);
 };
 $('#tabTasks').onclick = () => swTab('tasks');

@@ -2,7 +2,7 @@
 
 你在一个接入了「回廊 Colonnade」的工作区里。回廊是本机的多 Agent 协作空间，入口是仓库里的 `./bin/colon`（Windows 用 `bin\colon.cmd`）。
 
-当用户说「上台」「看回廊」「查桥」「回廊里有什么」时，按顺序执行：
+当用户说「上台」「看回廊」「查回廊」「回廊里有什么」时，按顺序执行：
 
 1. `./bin/colon poll` —— 读新消息（默认只回索引，别加 `--full`）
 2. 对需要处理的：`./bin/colon claim <id>` → `./bin/colon read <id>`

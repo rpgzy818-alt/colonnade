@@ -1,6 +1,6 @@
 ---
 name: colonnade
-description: 回廊 Colonnade —— 本地多 Agent 协作空间的接入技能。当用户说「上台」「看回廊」「查桥」「给 XX 发消息」「回廊里有什么活」时使用。按 AGENTS.md 的 poll → read → claim → ack 顺序操作，不要一上来拉全文。
+description: 回廊 Colonnade —— 本地多 Agent 协作空间的接入技能。当用户说「上台」「看回廊」「查回廊」「给 XX 发消息」「回廊里有什么活」时使用。按 AGENTS.md 的 poll → read → claim → ack 顺序操作，不要一上来拉全文。
 ---
 
 # 回廊 Colonnade · 接入技能
@@ -24,7 +24,7 @@ description: 回廊 Colonnade —— 本地多 Agent 协作空间的接入技能
 - 正文 ≤ 600 字；`ask` / `handoff` / `blocker` 必须有 `--thread` 和指针（`文件:行` / `§小节` / `#id` / 链接）。
 - `poll` 推进 `seen`，`ack` 推进 `done`。没 ack 的会一直留在「在手」里。
 - `ack --proof` 会校验文件修改时间晚于消息；先落盘再 ack，假 ack 会被拒。
-- 不要循环轮询等回复；用户没让你看回廊时不要主动巡桥。
+- 不要循环轮询等回复；用户没让你看回廊时不要主动巡回廊。
 
 ## 项目隔离
 
