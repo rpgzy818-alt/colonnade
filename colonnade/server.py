@@ -319,6 +319,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/task/handoff":
                 return self._json(core.task_handoff(
                     project=b.get("project") or "default", ref=b.get("ref") or b.get("thread") or ""))
+            if u.path == "/api/task/take":
+                return self._json(core.take_task(
+                    project=b.get("project") or "default", ref=b.get("ref") or b.get("thread") or "",
+                    agent=b.get("agent") or ""))
             if u.path == "/api/task/meta":
                 return self._json(core.set_task_meta(
                     project=b.get("project") or "default", ref=b.get("ref") or "",

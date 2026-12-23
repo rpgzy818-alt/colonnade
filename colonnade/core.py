@@ -604,8 +604,9 @@ def generate_brief(project="default", ref="", out=None):
         "- 还没回复的提问：%s" % ask_line,
         "- 最近机面信号：%s" % wire_line,
         "",
-        "## 接手后先做",
-        "- 读完这页，上回廊把未读看完，沿用这个线程继续没做完的事；办完在本线程回一句并 `ack`。",
+        "## 第一步",
+        "- 先跑：`./bin/colon --as %s --project %s take $%s`（自动认领 + 重置换班基线，顶栏提醒随即消失）" % (owner, project, tid),
+        "- 然后上回廊：`whoami` → `poll` → 读未读 → `pending`，沿用这个线程接着做没完成的活；办完本线程回一句并 `ack`。",
         "- 生成时间：%s" % now_str(),
         "",
     ]
@@ -640,35 +641,75 @@ def resume_text(project="default", ref="", card=None):
     who = owner + ("（职责：%s）" % role if role else "")
     lines = [
         "你是 %s（回廊「%s」房间），接续任务 $%s「%s」。" % (who, project, tid, thread),
+        "第一件事先跑这条命令（到场认领 + 重置换班基线）：./bin/colon --as %s --project %s take $%s" % (owner, project, tid),
         "先读接棒单：%s" % card_path,
-        "然后上回廊巡一遍：./bin/colon --as %s --project %s whoami → poll → 读未读 → pending" % (owner, project),
-        "按接棒单说的接着做没完成的活；办完在本线程回一句并 ack。",
+        "然后按它的提示上回廊巡一遍：whoami → poll → 读未读 → pending，接着做没完成的活；办完在本线程回一句并 ack。",
     ]
     return {"ok": True, "task_id": tid, "thread": thread, "owner": owner,
             "card_path": card_path, "text": "\n".join(lines) + "\n"}
 
 
 def task_handoff(project="default", ref=""):
-    """一键自动交接（WebUI 点「复制接棒话术」）：生成接棒单 + 记录换班基线（wire handoff）+ 返回可直接粘贴的开场白。
-    点这一下就把「距上次换班」归零，顶栏提示随即消失；下一次从此刻起重新累计。"""
+    """「复制接棒话术」用：生成接棒单 + 返回可直接粘贴的开场白。不写 handoff、不动基线——
+    只有新会话 Agent 到场执行 take 才认领并重置（只点了复制、新会话还没 take，提示继续亮）。"""
     conn = connect()
     try:
         pid = _pid(conn, project)
         _active_or_raise(conn, pid)
         _sync_task_meta(conn, pid)
         trow = _resolve_task_ref(conn, pid, ref)
-        max_id = conn.execute(
-            "SELECT COALESCE(MAX(id),0) AS m FROM messages WHERE project_id=?", (pid,)).fetchone()["m"]
         conn.commit()
     finally:
         conn.close()
     tid, thread = trow["task_id"], trow["thread"]
     br = generate_brief(project=project, ref="$%s" % tid)
-    wire_post(RESERVED_HUMAN, ["@all"], thread, "handoff", ref=br["path"],
-              note="一键换班：复制接棒话术", payload={"after_msg_id": max_id}, project=project)
     rs = resume_text(project=project, ref="$%s" % tid, card=br["path"])
     return {"ok": True, "task_id": tid, "thread": thread, "owner": rs["owner"],
             "card_path": br["path"], "text": rs["text"]}
+
+
+def take_task(project="default", ref="", agent=""):
+    """新会话 Agent 到场接棒（colon take $N / POST /api/task/take）：认领 + 生成接棒单 + 写 handoff 基线
+    → 换班提醒立刻归零；返回任务摘要与上回廊指引。"""
+    agent = (agent or "").strip()
+    if not agent:
+        raise RuleError("no_agent", "要说明是谁来接棒",
+                        "形如：colon --as @doubao --project colonnade take $6")
+    conn = connect()
+    try:
+        check_agent(conn, agent, "agent")
+        pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
+        if not _is_member(conn, pid, agent):
+            raise RuleError("not_member", "%s 还没加入房间「%s」，不能接棒" % (agent, project),
+                            "先加入房间：colon join %s --project %s" % (agent, project))
+        _sync_task_meta(conn, pid)
+        trow = _resolve_task_ref(conn, pid, ref)
+        thread = trow["thread"]
+        cur = conn.execute(
+            "UPDATE messages SET claimed_by=?, claimed_at=? WHERE project_id=? AND thread=? "
+            "AND kind='ask' AND state='open' AND needs_reply=1 AND claimed_by IS NULL",
+            (agent, now_str(), pid, thread))
+        claimed_n = cur.rowcount
+        conn.commit()
+        max_id = conn.execute(
+            "SELECT COALESCE(MAX(id),0) AS m FROM messages WHERE project_id=?", (pid,)).fetchone()["m"]
+    finally:
+        conn.close()
+    tid = trow["task_id"]
+    br = generate_brief(project=project, ref="$%s" % tid)
+    wire_post(agent, [RESERVED_HUMAN], thread, "handoff", ref=br["path"],
+              note="接棒：take $%s" % tid, payload={"after_msg_id": max_id}, project=project)
+    tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
+    lines = [
+        "已接棒 $%s「%s」（%s）｜负责人：%s｜接棒单：%s" % (
+            tid, thread, tinfo.get("status_label") or "—", agent, br["path"]),
+        "换班基线已重置，顶栏提醒会消失；下一次从此刻重新累计。",
+        "上回廊巡一遍：./bin/colon --as %s --project %s whoami → poll → 读未读 → pending" % (agent, project),
+        "先读接棒单，接着做没完成的活；办完在本线程回一句并 ack。",
+    ]
+    return {"ok": True, "task_id": tid, "thread": thread, "owner": agent,
+            "card_path": br["path"], "claimed": claimed_n, "text": "\n".join(lines) + "\n"}
 
 
 # ---------------------------------------------------------------- 成员

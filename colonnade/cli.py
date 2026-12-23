@@ -461,6 +461,17 @@ def cmd_resume(args):
     print(r["text"], end="")
 
 
+def cmd_take(args):
+    ref = getattr(args, "ref_opt", None) or getattr(args, "ref", None)
+    if not ref:
+        print("用法：colon --as @你的身份 take <$12|thread>", file=sys.stderr)
+        raise SystemExit(2)
+    who = _identity(args)
+    r = _http("POST", "/api/task/take", {"project": _project(args), "ref": ref, "agent": who})
+    _die_if_error(r)
+    print(r.get("text") or "已接棒")
+
+
 def cmd_role(args):
     proj = _project(args)
     who = args.agent if args.agent.startswith("@") else "@" + args.agent
@@ -1019,15 +1030,19 @@ def build_parser():
     sp = add("resolve", cmd_resolve, "把某条 ask 标为已答复")
     sp.add_argument("id", type=int)
 
-    sp = add("brief", cmd_brief, "生成六段一页纸交接卡骨架并写盘：colon brief $12 [--out 交接.md]")
+    sp = add("brief", cmd_brief, "生成简版接棒单并写盘（机器自动填好，不用填写）：colon brief $12 [--out 接棒单.md]")
     sp.add_argument("ref", nargs="?")
     sp.add_argument("--thread", dest="ref_opt", help="任务号或 thread（同位置参数）")
-    sp.add_argument("--out", help="交接卡写入路径（默认项目 handoffs/ 或 ~/.colonnade/handoffs/<房间>/）")
+    sp.add_argument("--out", help="接棒单写入路径（默认项目 handoffs/ 或 ~/.colonnade/handoffs/<房间>/）")
 
-    sp = add("resume", cmd_resume, "生成新会话开场提示语（复制即用）：colon resume $12 [--card 交接卡路径]")
+    sp = add("resume", cmd_resume, "生成新会话开场白（复制即用，第一句是 take）：colon resume $12 [--card 接棒单路径]")
     sp.add_argument("ref", nargs="?")
     sp.add_argument("--thread", dest="ref_opt", help="任务号或 thread（同位置参数）")
-    sp.add_argument("--card", help="交接卡路径（默认自动找 handoffs/ 下的卡）")
+    sp.add_argument("--card", help="接棒单路径（默认自动找 handoffs/ 下的接棒单）")
+
+    sp = add("take", cmd_take, "新会话到场接棒：认领 + 生成接棒单 + 重置换班基线（提示随之消失）：colon --as @你 take $12")
+    sp.add_argument("ref", nargs="?")
+    sp.add_argument("--thread", dest="ref_opt", help="任务号或 thread（同位置参数）")
 
     sp = add("task", cmd_task, "人面看板：task list [--sort] / new / done / reopen / nudge / priority / rank")
     sp.add_argument("action", choices=["list", "new", "done", "reopen", "nudge", "priority", "rank"])

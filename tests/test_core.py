@@ -578,15 +578,17 @@ class ColonnadeTest(unittest.TestCase):
             self.assertTrue(Path(out).exists())
             md = Path(out).read_text(encoding="utf-8")
             for sec in ("# 接棒单", "## 怎么来这个房间", "## 怎么接这个任务",
-                        "## 最近进展（自动摘）", "## 接手后先做"):
+                        "## 最近进展（自动摘）", "## 第一步"):
                 self.assertIn(sec, md)
             self.assertIn("$%d" % tid, md)
+            self.assertIn("take $%d" % tid, md)
             self.assertNotIn("【待填】", md)
             self.assertNotIn("wire handoff", md)
             rs = core.resume_text("p1", "$%d" % tid, card=out)
             self.assertIn("你是 @bob", rs["text"])
             self.assertIn(out, rs["text"])
             self.assertIn("读接棒单", rs["text"])
+            self.assertIn("take $%d" % tid, rs["text"])
             self.assertIn("whoami", rs["text"])
             self.assertEqual(rs["owner"], "@bob")
             # 未接单且最后一条发给 @all 时，owner 从线程历史收件人兜底，不退化成 @agent
@@ -594,19 +596,19 @@ class ColonnadeTest(unittest.TestCase):
             rs2 = core.resume_text("p1", "$%d" % tid, card=out)
             self.assertEqual(rs2["owner"], "@bob")
 
-    def test_task_handoff_one_click_and_thread_since_reset(self):
+    def test_take_claims_resets_and_warns_next_round(self):
         old = (core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS)
         core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS = 2, 99999, 5, 99999
         try:
-            core.dispatch_human("一键换班测试", "@bob", detail="目的", project="p1")
-            tid = [t for t in core.tasks("p1")["tasks"] if t["thread"] == "一键换班测试"][0]["task_id"]
+            core.dispatch_human("接棒验收测试", "@bob", detail="目的", project="p1")
+            tid = [t for t in core.tasks("p1")["tasks"] if t["thread"] == "接棒验收测试"][0]["task_id"]
             for i in range(3):
                 core.send("@alice", "@bob", "看 a.md:%d 第%d条" % (i + 1, i), kind="say",
-                          thread="一键换班测试", project="p1")
-            t0 = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "一键换班测试"][0]
+                          thread="接棒验收测试", project="p1")
+            t0 = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "接棒验收测试"][0]
             self.assertEqual(t0["context"]["level"], "yellow")
             self.assertEqual(t0["since_handoff"]["messages"], 4)  # 1 条派单 + 3 条消息
-            # 一键交接：生成机器接棒单 + 写 handoff 基线 + 返回开场白
+            # 点「复制接棒话术」：只生成接棒单 + 开场白，不认领、不重置基线
             r = core.task_handoff("p1", "$%d" % tid)
             self.assertTrue(r["ok"])
             self.assertEqual(r["task_id"], tid)
@@ -617,25 +619,42 @@ class ColonnadeTest(unittest.TestCase):
             self.assertIn("怎么来这个房间", md)
             self.assertIn("不用填写", md)
             self.assertNotIn("【待填】", md)
-            self.assertIn("你是 @bob", r["text"])
-            self.assertIn("whoami", r["text"])
+            self.assertIn("take $%d" % tid, r["text"])
+            d_prep = core.tasks("p1")
+            t_prep = [x for x in d_prep["tasks"] if x["thread"] == "接棒验收测试"][0]
+            self.assertEqual(t_prep["since_handoff"]["messages"], 4)
+            self.assertEqual(t_prep["context"]["level"], "yellow")
+            self.assertIsNone(t_prep["claimed_by"])
+            # 新会话 Agent 到场 take：认领 + 生成接棒单 + 写 handoff 基线 → 提示归零
+            tk = core.take_task("p1", "$%d" % tid, "@bob")
+            self.assertTrue(tk["ok"])
+            self.assertEqual(tk["owner"], "@bob")
+            self.assertEqual(tk["claimed"], 1)
+            self.assertIn("已接棒", tk["text"])
+            self.assertIn("whoami", tk["text"])
             d1 = core.tasks("p1")
-            t1 = [x for x in d1["tasks"] if x["thread"] == "一键换班测试"][0]
+            t1 = [x for x in d1["tasks"] if x["thread"] == "接棒验收测试"][0]
+            self.assertEqual(t1["claimed_by"], "@bob")
             self.assertEqual(t1["since_handoff"]["messages"], 0)
             self.assertEqual(t1["context"]["level"], "ok")
             self.assertNotEqual(d1["context"]["level"], "orange")
-            # 下一轮：从换班那刻起重新累计——线程再 3 条又黄，房间再 6 条又橙
+            # 下一轮：从 take 那刻起重新累计——线程再 3 条又黄，房间累计 6 条又橙
             for i in range(3):
                 core.send("@alice", "@bob", "看 b.md:%d 补充%d" % (i + 1, i), kind="say",
-                          thread="一键换班测试", project="p1")
-            t2 = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "一键换班测试"][0]
+                          thread="接棒验收测试", project="p1")
+            t2 = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "接棒验收测试"][0]
             self.assertEqual(t2["context"]["level"], "yellow")
             for i in range(3):
                 core.send("@alice", "@bob", "看 c.md:%d 再补充%d" % (i + 1, i), kind="say",
-                          thread="一键换班测试", project="p1")
+                          thread="接棒验收测试", project="p1")
             d3 = core.tasks("p1")
             self.assertEqual(d3["context"]["level"], "orange")
             self.assertEqual(d3["context"]["since_handoff"]["messages"], 6)
+            # 未加入房间的 agent 不能接棒
+            core.join("@stranger")
+            with self.assertRaises(core.RuleError) as cm:
+                core.take_task("p1", "$%d" % tid, "@stranger")
+            self.assertEqual(cm.exception.code, "not_member")
         finally:
             core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS = old
 
