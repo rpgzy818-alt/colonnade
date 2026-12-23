@@ -556,6 +556,7 @@ const state = {
   sig: '',
   mentions: new Set(),
   refs: [],
+  taskRefs: {},
   mpOpen: false,
   pending: null,
   repo: '', showDone: false, threadFilter: null, replyMsgId: null, msgDrafts: {}
@@ -572,7 +573,7 @@ function setProject(key, pending){
   state.project = key; localStorage.setItem('colon.project', key);
   history.replaceState(null, '', key === 'default' ? location.pathname : ('?project=' + encodeURIComponent(key)));
   state.filter = 'all'; state.tab = 'tasks'; state.expanded.clear(); state.sig = '';
-  state.messages = []; state.msgLimit = 50; state.mentions.clear(); state.refs = []; state.mpOpen = false;
+  state.messages = []; state.msgLimit = 50; state.mentions.clear(); state.refs = []; state.taskRefs = {}; state.mpOpen = false;
   state.showDone = false; state.threadFilter = null; state.replyMsgId = null; state.msgDrafts = {};
   $('#cInput').value = ''; renderPrefs(); renderMention(); closeMention();
   loadAll(true);
@@ -802,8 +803,9 @@ function taskHtml(t){
   const overdue = t.overdue ? `<span class="overdue">⏰ 超过 15 分钟没人接单</span>` : '';
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
   const detail = open ? `<div class="t-detail">
+      ${taskRefsHtml(t.thread)}
       <div class="reply">
-        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看' : '补充说明或反馈（不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
+        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（可直接粘贴截图；不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看' : '补充说明或反馈（可直接粘贴截图；不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
       <div class="blk" style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><h4 style="margin:0">进度可视化 · 对话与结论</h4><button class="mreply" style="margin-left:auto" data-act="thread" data-t="${esc(t.thread)}">在房间记录中查看本线程 →</button></div>
@@ -965,6 +967,28 @@ async function uploadImage(file){
     state.refs.push({kind:'img', url:d.url}); renderPrefs();
   } catch(e){ toast('图片上传失败'); }
 }
+function taskRefsOf(thread){ return state.taskRefs[thread] || (state.taskRefs[thread] = []); }
+function taskRefItemsHtml(thread){
+  const refs = state.taskRefs[thread] || [];
+  return refs.map((r, i) =>
+    `<span class="pref"><img src="${esc(r.url)}"><span class="pn" onclick="showImg('${esc(r.url)}')">图片</span><button class="px" type="button" data-rmtask="${i}" data-thread="${esc(thread)}" title="移除">×</button></span>`).join('');
+}
+function taskRefsHtml(thread){
+  return `<div class="prefs reply-prefs" data-rprefs="${esc(thread)}">${taskRefItemsHtml(thread)}</div>`;
+}
+function renderTaskPrefs(thread){
+  const box = document.querySelector(`[data-rprefs="${CSS.escape(thread)}"]`); if (!box) return;
+  box.innerHTML = taskRefItemsHtml(thread);
+}
+async function uploadTaskImage(thread, file){
+  try {
+    const buf = await file.arrayBuffer();
+    const r = await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body: buf});
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    taskRefsOf(thread).push({kind:'img', url:d.url}); renderTaskPrefs(thread);
+  } catch(e){ toast('图片上传失败'); }
+}
 function autoGrow(ta){ ta.style.height = 'auto'; ta.style.height = Math.min(150, Math.max(36, ta.scrollHeight)) + 'px'; }
 
 async function sendMessage(){
@@ -1115,6 +1139,13 @@ function openInvite(){
 
 /* ---------- 事件（委托） ---------- */
 document.addEventListener('click', async e => {
+  const trm = e.target.closest('[data-rmtask]');
+  if (trm) {
+    const th = trm.dataset.thread;
+    taskRefsOf(th).splice(+trm.dataset.rmtask, 1);
+    renderTaskPrefs(th);
+    return;
+  }
   const rbtn = e.target.closest('[data-rmsg]');
   if (rbtn) {
     const id = +rbtn.dataset.rmsg;
@@ -1155,11 +1186,12 @@ document.addEventListener('click', async e => {
   if (act === 'reply') {
     const ta = document.querySelector(`textarea[data-draft="${CSS.escape(thread)}"]`);
     const body = ta ? ta.value.trim() : '';
-    if (!body) return toast('请先填写内容');
+    const refs = (state.taskRefs[thread] || []).map(r => r.url);
+    if (!body && !refs.length) return toast('请先填写内容或粘贴截图');
     const to = resolveTargets(body, [], []);
-    const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', thread, body});
+    const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', thread, body, refs});
     if (r.error) return toast(r.error);
-    state.drafts[thread] = ''; if (ta) ta.value = '';
+    state.drafts[thread] = ''; state.taskRefs[thread] = []; if (ta) ta.value = '';
     closeMention(); updateToHint();
     toast(to.length ? '已发送给 ' + to.join(' ') : '已作为公共信息发送'); await loadAll(true); return;
   }
@@ -1316,6 +1348,17 @@ $('#cInput').addEventListener('paste', e => {
   const imgs = [];
   for (const it of items) { if (it.type && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) imgs.push(f); } }
   if (imgs.length) { e.preventDefault(); imgs.forEach(uploadImage); }
+});
+document.addEventListener('paste', e => {
+  const ta = e.target.closest && e.target.closest('textarea[data-draft]');
+  if (!ta) return;
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  const imgs = [];
+  for (const it of items) { if (it.type && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) imgs.push(f); } }
+  if (!imgs.length) return;
+  e.preventDefault();
+  const thread = ta.dataset.draft;
+  imgs.forEach(f => uploadTaskImage(thread, f));
 });
 $('#btnAt').onclick = e => { e.stopPropagation(); if (state.mpOpen) closeMention(); else { openMention($('#cInput')); $('#cInput').focus(); } };
 document.addEventListener('click', e => {
