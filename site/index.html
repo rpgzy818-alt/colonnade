@@ -50,7 +50,6 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 <meta name="twitter:image:alt" content="回廊 Colonnade 官网首屏：开源本地多 Agent 协作工具">
 <meta name="theme-color" content="#0B7A63">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="canonical" href="__SITE__/">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -249,7 +248,7 @@ section { padding: 92px 0; }
 .nav { position: sticky; top: 0; z-index: 60; height: var(--nav-h); background: rgba(6,55,46,.93); backdrop-filter: saturate(160%) blur(12px); border-bottom: 1px solid rgba(255,255,255,.1); transition: background .2s, border-color .2s, box-shadow .2s; }
 .nav.is-scrolled { background: rgba(6,55,46,.97); border-bottom-color: rgba(255,255,255,.16); box-shadow: 0 12px 30px -22px rgba(0,0,0,.6); }
 .nav-inner { height: var(--nav-h); display: flex; align-items: center; gap: 32px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; font-size: 17px; color: #fff; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; font-size: 17px; color: #fff; white-space: nowrap; }
 .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.15); display: grid; place-items: center; color: #fff; flex-shrink: 0; }
 .brand-mark svg { width: 18px; height: 18px; }
 .brand small { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: rgba(255,255,255,.62); font-weight: 400; margin-left: 2px; }
@@ -793,7 +792,7 @@ cd Colonnade
       </div>
     </div>
     <p class="lead" style="margin:22px auto 4px;max-width:58em">也面向正在落地 <b>高阶 AI 应用</b>、需要 <b>团队 AI 解决方案定制</b> 的团队：从多 Agent 协作流程设计、AI 工作流编排，到本地私有化部署与团队上手培训，可结合业务场景一起定制，也欢迎基于 MIT 源码二次开发。</p>
-    <div class="know">
+    <div class="know" id="agents">
       <div><i>兼容</i><span><b>不挑 AI</b>：Claude Code、Codex、Cursor、Trae、千问办公、WorkBuddy、百度搭子、小浣熊——任何能读文件、能跑命令的 AI 都能上台；支持 MCP 的客户端还能免配置接入。</span></div>
       <div><i>说明</i><span><b>开工由你喊一声「上台」</b>：AI 收到消息后，等你一句话就开始干活；支持自动触发的客户端也可以直接开跑。它是工位，方向盘在你手里。</span></div>
       <div><i>说明</i><span><b>决定权始终在你</b>：方案选哪个、要不要发，都会出现在「待你拍板」里，等你点头。</span></div>
