@@ -369,10 +369,14 @@ def check_agent(conn, name, field="agent"):
     return name
 
 
-def _check_to(conn, to, pid=None):
+def _check_to(conn, to, pid=None, allow_public=False):
     if isinstance(to, str):
         to = [t.strip() for t in re.split(r"[,，\s]+", to) if t.strip()]
-    to = [t.strip() for t in (to or [])] or ["@all"]
+    to = [t.strip() for t in (to or [])]
+    if not to:
+        if allow_public:
+            return []
+        to = ["@all"]
     out = []
     for t in to:
         if t == "@all":
@@ -454,7 +458,7 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
         if sender != RESERVED_HUMAN and not _is_member(conn, pid, sender):
             raise RuleError("not_member", "%s 还没加入房间「%s」，不能发言" % (sender, project),
                             "先加入房间：colon join %s --project %s" % (sender, project))
-        to = _check_to(conn, to, pid)
+        to = _check_to(conn, to, pid, allow_public=True)
         if needs_reply is None:
             needs_reply = 1 if kind == "ask" else 0
         m = dict(meta or {})
@@ -1069,6 +1073,8 @@ def dispatch_human(title, to, detail="", project="default", ref=None):
     title = (title or "").strip()
     if not title:
         raise RuleError("empty_title", "先写清楚要办什么事")
+    if (isinstance(to, str) and not to.strip()) or (not isinstance(to, str) and not to):
+        raise RuleError("no_to", "任务要有执行者", "选择至少一名成员，或写 @all 发给全员")
     # 标题允许长文本 / 多行：thread 取单行化后的前 48 字，正文保留完整内容
     flat = " ".join(title.split())
     thread = flat if len(flat) <= 48 else flat[:47] + "…"

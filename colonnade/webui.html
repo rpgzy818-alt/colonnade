@@ -365,6 +365,7 @@
   .m .mmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px}
   .m .mto{font-family:var(--mono);font-size:11px;color:var(--ink-2);font-weight:600}
   .m .mto .at{color:var(--accent-2)}
+  .m .mto.public{color:var(--faint);font-family:var(--sans);font-weight:500}
   .m .mreply{border:0;background:transparent;color:var(--faint);font-size:11px;padding:0 2px;cursor:pointer}
   .m .mreply:hover{color:var(--accent-2)}
   .m .rmbox{display:flex;gap:6px;align-items:flex-end;margin-top:7px}
@@ -518,7 +519,7 @@
     </div>
     <div class="compose-hint">
       <span>写入：<em>房间记录</em></span>
-      <span>发给：<em id="toHint">@all</em></span>
+      <span>发给：<em id="toHint">公共信息</em></span>
       <span>@ 点击成员直接插入，可连续 @ 多人</span>
       <span>发送：<em>⌘/Ctrl + Enter</em>（Enter 亦可，Shift+Enter 换行）</span>
       <span>图片：支持粘贴或上传 · 文件：仅附加路径引用，不上传内容</span>
@@ -729,14 +730,14 @@ function msgHtml(m, withThread, opts){
   opts = opts || {};
   const human = m.sender === '@human';
   const who = human ? '我' : String(m.sender || '').replace(/^@/, '');
-  const to = (m.to && m.to.length) ? `<span class="mto">→ ${esc(m.to.join(' ')).replace(/@([\w\u4e00-\u9fa5-]+)/g, '<span class="at">@$1</span>')}</span>` : '';
+  const to = (m.to && m.to.length) ? `<span class="mto">→ ${esc(m.to.join(' ')).replace(/@([\w\u4e00-\u9fa5-]+)/g, '<span class="at">@$1</span>')}</span>` : '<span class="mto public">公共信息</span>';
   const kindTag = m.kind !== 'say' ? `<span class="tag ${m.kind}">${KIND_CN[m.kind] || m.kind}</span>` : '';
   const th = (withThread && m.thread) ? `<span class="tag" title="所属事项">${esc(m.thread)}</span>` : '';
   const askState = (m.kind === 'ask' && m.needs_reply) ? `<span class="askstate ${m.state === 'open' ? '' : 'ok'}">${m.state === 'open' ? '待回复' : '已回复'}</span>` : '';
   const imgs = refsHtml(m.refs);
   const meta = `<div class="mmeta">${kindTag}${th}${askState}${to}${opts.reply ? `<button class="mreply" data-rmsg="${m.id || ''}" title="在原线程下回复">↩ 回复</button>` : ''}</div>`;
   const rbox = (opts.reply && state.replyMsgId === m.id) ? `<div class="rmbox">
-      <textarea data-rdraft="${m.id}" placeholder="回复 ${esc(who)}…（Enter 发送，Shift+Enter 换行）">${esc(state.msgDrafts[m.id] || '')}</textarea>
+      <textarea data-rdraft="${m.id}" placeholder="回复 ${esc(who)}…（不 @ 任何人时作为公共信息；Enter 发送，Shift+Enter 换行）">${esc(state.msgDrafts[m.id] || '')}</textarea>
       <button class="btn primary" data-sendreply="${m.id}">发送</button></div>` : '';
   return `<div class="m" data-mid="${m.id || ''}"><span class="who ${human ? 'human' : ''}">${esc(who)}</span>
     <span class="body-wrap">${meta}<span class="txt">${esc(m.body || '')}</span>${imgs ? `<div>${imgs}</div>` : ''}${rbox}</span>
@@ -802,7 +803,7 @@ function taskHtml(t){
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
   const detail = open ? `<div class="t-detail">
       <div class="reply">
-        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（会同步到房间记录）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看' : '补充说明或反馈（会同步到房间记录）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
+        <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看' : '补充说明或反馈（不 @ 任何人时作为公共信息）；输入 @ 可提醒成员，在线 Agent 会自动上桥查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
       <div class="blk" style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><h4 style="margin:0">进度可视化 · 对话与结论</h4><button class="mreply" style="margin-left:auto" data-act="thread" data-t="${esc(t.thread)}">在房间记录中查看本线程 →</button></div>
@@ -869,7 +870,7 @@ function renderMention(){
   } else {
     html += '<div class="mp-empty">当前房间暂无成员，请先邀请 Agent 加入。</div>';
   }
-  html += `<div class="mp-foot">点击成员即可插入；不选择时默认发送给 @all</div>`;
+  html += `<div class="mp-foot">点击成员即可插入；不 @ 任何人时作为公共信息（不提醒成员）</div>`;
   $('#mentionPop').innerHTML = html;
   $('#mentionPop').querySelectorAll('.mp-item').forEach(el => el.onclick = e => {
     e.stopPropagation(); // 重绘会移除节点，阻止冒泡到 document 误关弹层
@@ -878,8 +879,8 @@ function renderMention(){
 }
 function updateToHint(){
   const el = $('#cInput');
-  const arr = resolveTargets(el ? el.value : '', [...state.mentions], ['@all']);
-  if ($('#toHint')) $('#toHint').textContent = arr.join(' ');
+  const arr = resolveTargets(el ? el.value : '', [...state.mentions], []);
+  if ($('#toHint')) $('#toHint').textContent = arr.length ? arr.join(' ') : '公共信息';
 }
 function positionMention(){
   const pop = $('#mentionPop'), el = state.mpTargetEl || $('#cInput'); if (!el) return;
@@ -938,8 +939,8 @@ function resolveTargets(body, chosen, fallback){
   const names = roomMemberNames();
   let arr = [...new Set([...(chosen || []), ...targetsFromText(body)])].filter(x => x === '@all' || names.includes(x));
   if (arr.includes('@all')) return ['@all'];
-  if (!arr.length) { const fb = fallback ? (Array.isArray(fallback) ? fallback : [fallback]) : ['@all']; arr = fb; }
-  return arr.length ? arr : ['@all'];
+  if (!arr.length && fallback) arr = Array.isArray(fallback) ? fallback : [fallback];
+  return arr;
 }
 
 /* ---------- 输入区：附件 / 图片 / 发送 ---------- */
@@ -972,16 +973,16 @@ async function sendMessage(){
   if (!(state.room && state.room.members && state.room.members.length)) {
     toast('当前房间暂无成员，请先按右上角「邀请 Agent 加入」的指引接入'); return;
   }
-  // 收件人 = 正文里敲的 @成员（只认本房间成员；@all 优先；未指定时默认 @all）
-  const to = resolveTargets(body, [], ['@all']);
+  // 收件人 = 正文里敲的 @成员（只认本房间成员；@all 优先；不 @ 任何人时作为公共信息，to=[]）
+  const to = resolveTargets(body, [], []);
   const refs = state.refs.map(r => r.kind === 'img' ? r.url : ({type:'file', name:r.name, path:r.path}));
   $('#btnSend').disabled = true;
   const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', body, refs});
   $('#btnSend').disabled = false;
   if (r.error) { toast(r.error + (r.hint ? '：' + r.hint : '')); return; }
   $('#cInput').value = ''; autoGrow($('#cInput'));
-  state.refs = []; state.mentions.clear(); renderPrefs(); renderMention();
-  toast('已发出'); await loadAll(true);
+  state.refs = []; state.mentions.clear(); renderPrefs(); renderMention(); updateToHint();
+  toast(to.length ? '已发出' : '已作为公共信息发出'); await loadAll(true);
 }
 
 /* ---------- 弹窗 ---------- */
@@ -1155,12 +1156,12 @@ document.addEventListener('click', async e => {
     const ta = document.querySelector(`textarea[data-draft="${CSS.escape(thread)}"]`);
     const body = ta ? ta.value.trim() : '';
     if (!body) return toast('请先填写内容');
-    const to = resolveTargets(body, [], [(task && task.owner) || '@all']);
+    const to = resolveTargets(body, [], []);
     const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', thread, body});
     if (r.error) return toast(r.error);
     state.drafts[thread] = ''; if (ta) ta.value = '';
-    closeMention();
-    toast('已发送给 ' + to.join(' ')); await loadAll(true); return;
+    closeMention(); updateToHint();
+    toast(to.length ? '已发送给 ' + to.join(' ') : '已作为公共信息发送'); await loadAll(true); return;
   }
 });
 document.addEventListener('input', e => {
@@ -1190,12 +1191,12 @@ async function sendReply(id){
   const ta = document.querySelector(`textarea[data-rdraft="${id}"]`);
   const body = ta ? ta.value.trim() : '';
   if (!body) { toast('请先填写回复内容'); if (ta) ta.focus(); return; }
-  const fallback = m.sender === '@human' ? '@all' : m.sender;
-  const to = resolveTargets(body, [], [fallback]);
+  const to = resolveTargets(body, [], []);
   const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', body, thread: m.thread || null});
   if (r.error) return toast(r.error + (r.hint ? '：' + r.hint : ''));
   state.msgDrafts[id] = ''; state.replyMsgId = null;
-  toast(r.resolved ? '已回复，相关待决策已结清' : '已回复');
+  const base = to.length ? '已回复' : '已作为公共信息回复';
+  toast(r.resolved ? base + '，相关待决策已结清' : base);
   await loadAll(true);
 }
 

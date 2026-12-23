@@ -31,6 +31,10 @@ LOG_DIR = HOME / "logs"
 
 # ------------------------------------------------------------ 基础
 
+def _to_label(to):
+    """消息收件人展示：空收件人代表公共信息。"""
+    return " ".join(to or []) or "公共信息"
+
 def _http(method, path, payload=None, timeout=15):
     url = HUB + path
     data = None
@@ -543,7 +547,7 @@ def cmd_send(args):
         payload["summary"] = args.summary
     r = _http("POST", "/api/send", payload)
     _die_if_error(r)
-    print("已发出 #%d → %s（%s）" % (r["id"], " ".join(r["to"]), r["project"]))
+    print("已发出 #%d → %s（%s）" % (r["id"], _to_label(r["to"]), r["project"]))
 
 
 def cmd_poll(args):
@@ -589,7 +593,7 @@ def cmd_read(args):
         qs["agent"] = who
     d = _http("GET", "/api/message?" + urllib.parse.urlencode(qs))
     _die_if_error(d)
-    print("#%d [%s] %s → %s (%s)%s" % (d["id"], d["ts"], d["sender"], " ".join(d["to"]), d["kind"],
+    print("#%d [%s] %s → %s (%s)%s" % (d["id"], d["ts"], d["sender"], _to_label(d["to"]), d["kind"],
                                       (" 线程：" + d["thread"]) if d.get("thread") else ""))
     if d.get("summary"):
         print("摘要：" + d["summary"])
@@ -654,7 +658,7 @@ def cmd_tail(args):
     d = _http("GET", "/api/messages?" + q)
     _die_if_error(d)
     for m in reversed(d["items"]):
-        print("#%d %s %s → %s [%s]%s" % (m["id"], m["ts"][5:16], m["sender"], " ".join(m["to"]), m["kind"],
+        print("#%d %s %s → %s [%s]%s" % (m["id"], m["ts"][5:16], m["sender"], _to_label(m["to"]), m["kind"],
                                           (" {%s}" % m["thread"]) if m.get("thread") else ""))
         print("   " + _short(m["body"], 160))
         print()

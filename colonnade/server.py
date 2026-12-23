@@ -238,8 +238,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/send":
                 refs = [x for x in (ingest_ref(r) for r in (b.get("refs") or [])) if x]
+                send_to = b.get("to")
+                if send_to is None:
+                    send_to = ["@all"]
                 return self._json(core.send(
-                    sender=b.get("sender") or "", to=b.get("to") or ["@all"],
+                    sender=b.get("sender") or "", to=send_to,
                     kind=b.get("kind", "say"), thread=b.get("thread"), body=b.get("body", ""),
                     project=b.get("project") or "default", refs=refs or None,
                     needs_reply=b.get("needs_reply"), summary=b.get("summary"),

@@ -67,6 +67,35 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(core.peek("@bob", "p1")["new"], 0)
         self.assertEqual(core.peek("@bob", "p2")["new"], 0)
 
+    # ---------- 公共信息 ----------
+    def test_public_message_not_addressed(self):
+        # 人面输入不 @ 任何人时，to 为空：写入房间记录，但不计为任何 Agent 的未读，也不触发 @all
+        r = core.send("@human", [], "房间公告：下午一起评审", project="p1")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["to"], [])
+        for who in ("@alice", "@bob", "@carol"):
+            self.assertEqual(core.peek(who, "p1")["new"], 0)
+            self.assertEqual(core.poll(who, "p1")["count"], 0)
+        msgs = core.messages(project="p1")
+        self.assertIn(r["id"], [m["id"] for m in msgs])
+        self.assertEqual(core.read(r["id"], project="p1")["to"], [])
+        # 显式 @all 才发给所有成员
+        r2 = core.send("@human", ["@all"], "全员通知", project="p1")
+        self.assertEqual(r2["to"], ["@all"])
+        self.assertEqual(core.peek("@alice", "p1")["new"], 1)
+        self.assertEqual(core.peek("@bob", "p1")["new"], 1)
+
+    def test_public_message_does_not_wake_watcher_match(self):
+        r = core.send("@human", [], "只是记录一下", project="p1")
+        # 机器面/Agent 未读只看发给自己的或 @all，公共信息不出现
+        self.assertNotIn(r["id"], [m["id"] for m in core.poll("@alice", "p1")["items"]])
+        self.assertEqual(core.board()["projects"][0]["open_asks"], [])
+
+    def test_task_dispatch_requires_target(self):
+        with self.assertRaises(core.RuleError) as ctx:
+            core.dispatch_human("没有执行者的任务", [], project="p1")
+        self.assertEqual(ctx.exception.code, "no_to")
+
     # ---------- 规矩 ----------
     def test_rule_too_long(self):
         with self.assertRaises(core.RuleError) as ctx:
