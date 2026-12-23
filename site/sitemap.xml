@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>__SITE__/</loc>
-    <changefreq>monthly</changefreq>
+    <lastmod>2026-12-23</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>__SITE__/assets/og.jpg</image:loc>
+      <image:title>回廊 Colonnade · 开源本地多 Agent 协作工具</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>__SITE__/assets/ui.jpg</image:loc>
+      <image:title>回廊 Colonnade 工位界面</image:title>
+    </image:image>
   </url>
 </urlset>

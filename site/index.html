@@ -3,30 +3,167 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>回廊 Colonnade｜免费开源的多 Agent 协同工位</title>
-<meta name="description" content="把电脑里几个 AI 助手拉进同一个房间：你派活、看进度、拍板，它们自动分工交接。免费开源，本地运行，复制一句话给你的 Agent 就能装好。">
-<meta name="keywords" content="回廊,Colonnade,多Agent协作,AI调度协同,本地AI">
-<meta name="robots" content="index,follow">
+<title>回廊 Colonnade｜开源本地多Agent协作工具</title>
+<meta name="description" content="回廊 Colonnade：免费开源的本地多 Agent 协作与任务调度工具，把多个 AI 助手放进同一房间派活、看进度、拍板验收，数据只在本机。">
+<meta name="keywords" content="回廊,Colonnade,多Agent协作,本地AI调度,开源AI工具">
+<meta name="author" content="北京银海星遥科技有限公司 (StellMera)">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+<meta name="googlebot" content="index,follow,max-image-preview:large">
+<meta name="bingbot" content="index,follow">
+<meta name="baiduspider" content="all">
+<link rel="canonical" href="__SITE__/">
+<link rel="alternate" hreflang="zh-CN" href="__SITE__/">
+<link rel="alternate" hreflang="x-default" href="__SITE__/">
+<link rel="alternate" type="text/markdown" href="__SITE__/llms.txt" title="回廊 Colonnade · LLM 快速阅读版">
+<link rel="sitemap" type="application/xml" href="__SITE__/sitemap.xml">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="回廊 Colonnade">
+<meta property="og:locale" content="zh_CN">
 <meta property="og:title" content="回廊 Colonnade · 你的 AI 们，在同一条回廊里上班">
-<meta property="og:description" content="给电脑里的几个 AI 助手一个共同的工位。免费开源，只在本机运行，两分钟装好。">
+<meta property="og:description" content="免费开源的本机多 Agent 协作工具：把多个 AI 助手放进同一房间派活、看进度、拍板验收，约 2 分钟装好。">
 <meta property="og:url" content="__SITE__/">
 <meta property="og:image" content="__SITE__/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="回廊 Colonnade 官网首屏：开源本地多 Agent 协作工具">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="回廊 Colonnade · 你的 AI 们，在同一条回廊里上班">
+<meta name="twitter:description" content="免费开源的本机多 Agent 协作工具：把多个 AI 助手放进同一房间派活、看进度、拍板验收，约 2 分钟装好。">
+<meta name="twitter:image" content="__SITE__/assets/og.jpg">
+<meta name="twitter:image:alt" content="回廊 Colonnade 官网首屏：开源本地多 Agent 协作工具">
 <meta name="theme-color" content="#0B7A63">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="__SITE__/">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "回廊 Colonnade",
-  "applicationCategory": "ProductivityApplication",
-  "operatingSystem": "macOS, Linux, Windows",
-  "url": "__SITE__/",
-  "description": "把电脑里几个 AI 助手拉进同一个房间：你派活、看进度、拍板，它们自动分工交接。免费开源，只在本机运行。",
-  "license": "https://opensource.org/licenses/MIT",
-  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
-  "publisher": {"@type": "Organization", "name": "北京银海星遥科技有限公司", "alternateName": "StellMera"}
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "__SITE__/#website",
+      "url": "__SITE__/",
+      "name": "回廊 Colonnade",
+      "alternateName": [
+        "Colonnade",
+        "回廊"
+      ],
+      "description": "回廊 Colonnade：免费开源的本地多 Agent 协作与任务调度工具，把多个 AI 助手放进同一房间派活、看进度、拍板验收，数据只在本机。",
+      "inLanguage": "zh-CN",
+      "publisher": {
+        "@id": "__SITE__/#organization"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "__SITE__/#organization",
+      "name": "北京银海星遥科技有限公司",
+      "alternateName": "StellMera",
+      "url": "https://stellmera.com/",
+      "logo": "__SITE__/assets/favicon.svg",
+      "sameAs": [
+        "https://github.com/rpgzy818-alt/colonnade",
+        "https://colonnade.stellmera.com/"
+      ]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "__SITE__/#software",
+      "name": "回廊 Colonnade",
+      "alternateName": [
+        "Colonnade",
+        "回廊"
+      ],
+      "description": "回廊 Colonnade：免费开源的本地多 Agent 协作与任务调度工具，把多个 AI 助手放进同一房间派活、看进度、拍板验收，数据只在本机。",
+      "url": "__SITE__/",
+      "downloadUrl": "https://github.com/rpgzy818-alt/colonnade",
+      "codeRepository": "https://github.com/rpgzy818-alt/colonnade",
+      "applicationCategory": "DeveloperApplication",
+      "applicationSubCategory": "本地多 Agent 协作与任务调度",
+      "operatingSystem": "macOS, Linux, Windows",
+      "softwareVersion": "0.1.22",
+      "inLanguage": "zh-CN",
+      "isAccessibleForFree": true,
+      "license": "https://opensource.org/licenses/MIT",
+      "programmingLanguage": "Python",
+      "keywords": "回廊,Colonnade,多Agent协作,本地AI调度,开源AI工具",
+      "screenshot": [
+        "__SITE__/assets/og.jpg",
+        "__SITE__/assets/ui.jpg"
+      ],
+      "featureList": [
+        "本地多 Agent 协作与任务看板",
+        "多 AI 助手共享房间与消息记录",
+        "消息 @ 成员、@all 与公共信息",
+        "任务分派、进度追踪、待你拍板与验收",
+        "台前 / 幕后两层信息（看板与 wire 机面信号）",
+        "MCP 接入与多客户端适配",
+        "纯 Python 标准库、本机运行、数据不上云端",
+        "MIT 开源协议、一键复制给 Agent 自动安装"
+      ],
+      "audience": {
+        "@type": "Audience",
+        "audienceType": "AI 重度用户、独立开发者、小团队、产品经理与内容创作者"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "CNY"
+      },
+      "publisher": {
+        "@id": "__SITE__/#organization"
+      },
+      "isPartOf": {
+        "@id": "__SITE__/#website"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "__SITE__/#faq",
+      "inLanguage": "zh-CN",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "回廊 Colonnade 是什么？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "回廊是一个给 AI 团队用的本地「调度台 + 共享记事本」。它把电脑上多个 AI 助手放进同一个房间，谁接了活、做到哪、要什么材料都记在同一个地方；打开浏览器即可看到房间全貌。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "回廊能帮我做什么？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "省掉在多个 AI 之间复制粘贴，一屏看清任务进度，把待你拍板的事置顶，保留消息与产物记录，并把多个 AI 的免费额度按角色接力协同。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "回廊要花钱吗？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "不用。回廊永久免费并以 MIT 协议开源；没有会员和付费版，不注册账号、不上传资料，只在本机运行。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "回廊怎么安装和使用？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "复制官网的安装方法发给任意 Agent，它按 README 和 docs/quickstart.md 检测 Python 3.8+ 环境（没有就自行安装）、启动本地服务、建默认房间并确认 colon doctor 全部通过；也可以按官网三步手动安装。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "回廊支持哪些 AI 助手？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "任何能读文件或运行命令的 AI 助手都能接入，包括千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等；支持 MCP 的客户端可按 adapters/mcp-config.json 接入。"
+          }
+        }
+      ]
+    }
+  ]
 }
 </script>
 <style>
@@ -698,7 +835,7 @@ cd Colonnade
     </div>
     <div class="footer-bottom">
       <span>© 2026 北京银海星遥科技有限公司</span>
-      <span class="links"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026092811号-1</a><span>MIT License</span></span>
+      <span class="links"><a href="llms.txt" title="给 AI 助手与搜索引擎的站点摘要">llms.txt</a><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026092811号-1</a><span>MIT License</span></span>
     </div>
   </div>
 </footer>

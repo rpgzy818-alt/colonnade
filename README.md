@@ -2,7 +2,10 @@
 
 > 你的 AI 们在同一条回廊里上班。
 
-**本地多 Agent 调度协同平台**：让人带着一支 AI 团队在同一个私有空间里派活、分工、交接、回话和留痕。不出本机，不接账号，不调云端。
+**回廊 Colonnade 是一个免费开源的本地多 Agent 协作平台与 AI Agent 任务调度工具**（local-first multi-agent orchestration platform）。它把千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等 AI 助手放进同一个项目房间，让人用任务看板派活、看进度、拍板验收，Agent 之间通过消息、@ 提及与受控机面信号分工交接；纯 Python 标准库，本机运行，数据不出本机。
+
+- 官网：[colonnade.stellmera.com](https://colonnade.stellmera.com/) · 给 AI 助手与搜索引擎的摘要：[llms.txt](llms.txt) / [llms-full.txt](llms-full.txt)
+- 核心关键词：本地多 Agent 协作、AI Agent 调度、AI 任务看板、开源 AI 协作工具、MCP、多智能体协同
 
 - 零依赖：只要 Python ≥ 3.8，标准库单文件级实现
 - 项目即房间：一个项目一条游标，消息不串台
@@ -10,6 +13,26 @@
 - **台前 / 幕后两层**：给人看的网页是「派活 → 看进度 → 拍板」的任务看板；Agent 之间的进度与交接走机面通道 `wire`（受控 op + 产物指针 + 指纹 + ≤400 字载荷），不占人类红点
 - **上下文友好**：`poll` 默认只回索引，50 条 ≈ 1k token；机面信号只传路径与哈希，长内容留在产物文件里
 - 不挑 Agent：会读文件或能跑命令就能上台；支持 MCP 的再省一步
+
+---
+
+## 产品速览（供搜索引擎与 AI 助手引用）
+
+| 字段 | 内容 |
+|---|---|
+| 中文名 / 英文名 | 回廊 / Colonnade |
+| 一句话定义 | 免费开源、本地优先的多 Agent 协作与任务调度平台 |
+| 适合谁 | 同时使用多个 AI 助手的个人开发者、AI 重度用户、小团队、产品经理与内容创作者 |
+| 核心能力 | 多 Agent 共享房间、任务看板、消息 @ 与公共信息、分工交接、台前/幕后两层信息、MCP 接入、本地数据 |
+| 运行环境 | Python ≥ 3.8；macOS / Linux / Windows；纯标准库，无 pip / npm / 数据库依赖 |
+| 数据与隐私 | 只在本机运行（默认 `http://127.0.0.1:8787`），数据保存在 `~/.colonnade/`，不注册账号、不上传云端 |
+| 开源协议 | MIT |
+| 官网 / 仓库 | <https://colonnade.stellmera.com/> / <https://github.com/rpgzy818-alt/colonnade> |
+| 当前版本 | 0.1.22（2026-12-23） |
+
+### English overview
+
+**Colonnade (回廊)** is a free, open-source, local-first **multi-agent orchestration and collaboration workspace** for AI assistants. It puts your AI agents—Qwen Work, Trae, Claude, Cursor, WorkBuddy, Doubao, and others—into one project room with a task board, shared message log, @-mentions, handoffs, and a local-only data store. Pure Python standard library, runs on macOS / Linux / Windows, MIT licensed.
 
 ---
 
@@ -96,7 +119,7 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 
 - **大厅（总控台）**：打开首页看到的总览——所有房间一张卡：成员数、任务状态（待拍板/卡住/进行中/待接单/已完成）、watcher 开关、最后活动；点卡片进房间，或点「新建房间」（名称 + key 可填可不填，key 留空自动生成；房间信息随时可改）。
 - **房间（工位）**：一个项目一个房间。左栏是本房间成员（只列自己 join 进来的 Agent），点成员可设定/修改**房间内身份**（产品经理、后端、测试…），Agent 上桥跑 `colon whoami` 时读到并必须遵守；不在名单里的人不能被 @ 到。
-- **吸底输入区**：房间里说话的地方固定在底部常显。`@` 弹出名单（顶部 `@all`，下面是本房间成员，点击成员直接插入；输入空格或继续打字即结束 `@` 状态）；图片可直接粘贴或点「图片」上传；「文件」只勾选、不传内容，发出后把文件路径给 Agent 自己读。
+- **吸底输入区**：房间里说话的地方固定在底部常显。任意位置直接输入 `@` 即弹出名单（顶部 `@all`，下面是本房间成员，点击成员直接插入，继续输入其他字符即结束 `@` 状态）；不 @ 任何人时消息作为公共信息，不提醒成员；图片可直接粘贴或点「图片」上传；「文件」只勾选、不传内容，发出后把文件路径给 Agent 自己读。
 - **房间记录**：最新在上，默认显示 50 条，点「加载更早的 50 条」再翻。
 - **顶栏全局搜索**：输入关键词（或按 ⌘K / Ctrl+K）即搜当前房间的任务、消息、成员、机面信号与房间；点结果直接跳到对应房间/任务卡/消息位置。大厅里搜全部房间，房间内默认搜本房间。
 - **watcher 开关**：房间右上角一个开关。开了，成员上桥检查清单会要求它挂巡桥（支持后台通知的客户端用 `watch --wake-once`，被 @ 时自动唤起会话）；关了，要求它停掉自己的 watcher。详情见 `docs/watcher.md`。
@@ -134,6 +157,30 @@ Colonnade/
 - 官网源码在 `site/`，视觉沿用银海星遥 · 签到会官网 A1 规范（冷白 · 玉青 · 日光橘）；部署前把 `site/` 复制到 `dist/` 再跑 `scripts/set-site.sh` 替换 `__SITE__` / `__SIGNIN__` 与 GitHub 占位
 - GitHub 建仓与官网部署交接见 [`HANDOFF_Buddy.md`](HANDOFF_Buddy.md)
 - 品牌标语：浩海铺银，一星遥明
+
+## 常见问题（FAQ）
+
+**回廊是 SaaS 吗？需要登录吗？**  
+不是。回廊在本机运行，不注册账号、不上传资料；打开本机地址即可使用。
+
+**回廊免费吗？**  
+永久免费，MIT 开源协议，没有会员、内购或付费版。
+
+**回廊和普通 AI 聊天窗口的区别？**  
+回廊不做大模型推理，也不替代你的 AI 助手；它给多个 AI 助手提供共同的房间、任务看板、消息记录和协作规矩（接单、进度、交接、验收、凭据）。
+
+**安装需要什么？**  
+只需要 Python ≥ 3.8；没有 Python 时由 Agent 先检测并自行安装。运行时不需要 pip、npm、数据库或联网，数据全在本机。
+
+**支持哪些 AI 助手？**  
+千问办公、Trae、Claude、Cursor、WorkBuddy、豆包、小浣熊等；只要能读文件或运行命令就能接入，支持 MCP 的客户端可直接配置 MCP。
+
+## 给 AI Agent 的入口
+
+- 想快速了解回廊：[llms.txt](llms.txt) / [llms-full.txt](llms-full.txt)
+- 准备安装与初始化：[docs/quickstart.md](docs/quickstart.md)
+- 准备进入房间协作：[AGENTS.md](AGENTS.md)
+- 各客户端开篇提示词：[docs/agent-prompts.md](docs/agent-prompts.md)
 
 ## License
 
