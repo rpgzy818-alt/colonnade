@@ -639,6 +639,15 @@ def cmd_task(args):
         _die_if_error(r)
         print("已收尾：%s（关闭 %d 条未答复）" % (r["thread"], r.get("resolved", 0)))
         return
+    if args.action == "reopen":
+        thread = args.thread or args.arg
+        if not thread:
+            print("用法：colon task reopen --thread <thread>", file=sys.stderr)
+            raise SystemExit(2)
+        r = _http("POST", "/api/task/reopen", {"thread": thread, "project": project})
+        _die_if_error(r)
+        print("已重新唤起：%s → %s" % (r["thread"], " ".join(r.get("to") or [])))
+        return
     if args.action == "nudge":
         thread = args.thread or args.arg
         d = _http("GET", "/api/tasks?project=" + urllib.parse.quote(project))
@@ -807,8 +816,8 @@ def build_parser():
     sp = add("resolve", cmd_resolve, "把某条 ask 标为已答复")
     sp.add_argument("id", type=int)
 
-    sp = add("task", cmd_task, "人面看板：task list / new / done / nudge")
-    sp.add_argument("action", choices=["list", "new", "done", "nudge"])
+    sp = add("task", cmd_task, "人面看板：task list / new / done / reopen / nudge")
+    sp.add_argument("action", choices=["list", "new", "done", "reopen", "nudge"])
     sp.add_argument("arg", nargs="?", help="new: 标题；done/nudge: thread")
     sp.add_argument("--to", help="派给谁，如 @claude")
     sp.add_argument("--detail", help="补充说明（可选）")

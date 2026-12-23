@@ -218,6 +218,10 @@ class ColonnadeTest(unittest.TestCase):
         core.resolve_thread(r["thread"], "p1", actor="@human")
         t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
         self.assertEqual(t["status"], "done")
+        core.reopen_thread(r["thread"], "p1")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
+        self.assertEqual(t["status"], "doing")  # 重新唤起后回到进行中
+        self.assertEqual(t["owner"], "@bob")
 
     def test_waiting_on_human_and_resolve_thread(self):
         core.send("@bob", "@human", "两个方案选哪个？见 方案.md:12", kind="ask", thread="选方案", project="p1")

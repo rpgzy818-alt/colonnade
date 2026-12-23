@@ -781,6 +781,9 @@ function taskHtml(t){
     actions = `<button class="btn tiny" data-act="nudge" data-t="${esc(t.thread)}">提醒跟进</button>
       <button class="btn tiny" data-act="done" data-t="${esc(t.thread)}">标记为完成</button>
       <button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : `展开（${t.msg_count} 条 · 机器 ${t.wire_count} 条）`}</button>`;
+  } else if (t.status === 'done') {
+    actions = `<button class="btn tiny" data-act="reopen" data-t="${esc(t.thread)}">↻ 重新唤起</button>
+      <button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看记录'}</button>`;
   } else {
     actions = `<button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看记录'}</button>`;
   }
@@ -1136,6 +1139,11 @@ document.addEventListener('click', async e => {
     const r = await post('/api/task/done', {thread, project: state.project});
     if (r.error) return toast(r.error);
     toast('已确认结项'); state.expanded.delete(thread); await loadAll(true); return;
+  }
+  if (act === 'reopen') {
+    const r = await post('/api/task/reopen', {thread, project: state.project});
+    if (r.error) return toast(r.error);
+    toast('已重新唤起，已通知 ' + ((r.to || []).join(' '))); state.expanded.delete(thread); await loadAll(true); return;
   }
   if (act === 'reply') {
     const ta = document.querySelector(`textarea[data-draft="${CSS.escape(thread)}"]`);

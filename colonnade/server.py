@@ -274,6 +274,9 @@ class Handler(BaseHTTPRequestHandler):
                     project=b.get("project") or "default", ref=b.get("ref")))
             if u.path == "/api/task/done":
                 return self._json(core.resolve_thread(b.get("thread") or "", b.get("project") or "default"))
+            if u.path == "/api/task/reopen":
+                return self._json(core.reopen_thread(b.get("thread") or "", b.get("project") or "default",
+                                                    note=b.get("note")))
             if u.path == "/api/task/nudge":
                 r = core.send(core.RESERVED_HUMAN, b.get("to") or "@all",
                               b.get("text") or "请同步一下这件事的进度（一句话 + 指针即可）。",

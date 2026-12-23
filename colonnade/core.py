@@ -20,7 +20,7 @@ HOME = Path(os.environ.get("COLON_HOME", Path.home() / ".colonnade"))
 DB_PATH = Path(os.environ.get("COLON_DB", str(HOME / "colonnade.db")))
 
 KINDS = ("say", "ask", "handoff", "blocker")
-WIRE_OPS = ("claim", "progress", "done", "sync", "handoff", "block")
+WIRE_OPS = ("claim", "progress", "done", "sync", "handoff", "block", "reopen")
 WIRE_MAX_PAYLOAD = 400
 STRICT_KINDS = ("ask", "handoff", "blocker")
 AGENT_RE = re.compile(r"^@[A-Za-z0-9][A-Za-z0-9_\-\u4e00-\u9fa5]{0,23}$")
@@ -933,7 +933,7 @@ def tasks(project="default"):
             status = "blocked"
         elif open_asks:
             status = "doing" if claimed else "todo"
-        elif last_w and last_w["op"] in ("claim", "progress", "sync", "handoff"):
+        elif last_w and last_w["op"] in ("claim", "progress", "sync", "handoff", "reopen"):
             status = "doing"
         else:
             status = "review"
@@ -1066,6 +1066,39 @@ def resolve_thread(thread, project="default", actor=None):
     finally:
         conn.close()
     return {"ok": True, "thread": thread, "resolved": n, "closed": True}
+
+
+def reopen_thread(thread, project="default", actor=None, note=None):
+    """人手动重新唤起一件已验收/已结束的任务：移出结项表、发一条 @负责人 的说明，并把状态拉回进行中。"""
+    thread = (thread or "").strip()
+    if not thread:
+        raise RuleError("no_thread", "必须提供 thread", "从看板已完成区选择要重新唤起的任务")
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        conn.execute("DELETE FROM task_closed WHERE project_id=? AND thread=?", (pid, thread))
+        owner = None
+        rows = conn.execute(
+            "SELECT sender, to_json FROM messages WHERE project_id=? AND thread=? ORDER BY id DESC",
+            (pid, thread)).fetchall()
+        for r in rows:
+            if r["sender"] != RESERVED_HUMAN:
+                owner = r["sender"]; break
+            try:
+                tos = json.loads(r["to_json"] or "[]")
+            except Exception:
+                tos = []
+            pick = [x for x in tos if x not in (RESERVED_HUMAN, "@all")]
+            if pick:
+                owner = pick[0]; break
+        conn.commit()
+    finally:
+        conn.close()
+    to = [owner] if owner else ["@all"]
+    body = (note or "").strip() or "任务重新唤起：请继续跟进并同步最新进展。"
+    m = send(RESERVED_HUMAN, to, body, kind="say", thread=thread, project=project, summary="重新唤起")
+    wire_post(RESERVED_HUMAN, to, thread, "reopen", note=body[:120], project=project)
+    return {"ok": True, "thread": thread, "reopened": True, "to": to, "id": m.get("id")}
 
 
 def board():
