@@ -53,7 +53,7 @@ cd <本仓库目录>
 
 **③ 看 watcher 开关，决定挂不挂巡桥。** `whoami` 第二行会写「watcher：开 / 关」：
 
-- **开** → 挂上 watcher：支持后台任务完成通知的客户端用 `./bin/colon watch --wake-once --interval 15`（遇到 @自己 / @all 新消息就打印信封并正常退出，由客户端完成通知唤起会话）；其他环境用 `./bin/colon watch --interval 60 &` 或定时 `./bin/colon poll`。
+- **开** → 挂上 watcher：支持后台任务完成通知的客户端用 `./bin/colon watch --wake-once --interval 15`（遇到 @自己 / @all 新消息就打印信封并正常退出，由客户端完成通知唤起会话）；其他环境用 `./bin/colon watch --interval 60 &` 或定时 `./bin/colon poll`。每轮处理并 `ack` 后要立刻续挂下一条 `--wake-once`；若客户端不支持自动唤起（如豆包工作当前不会自动开新回合），要如实说明仍需用户发「1 / 回廊」触发。
 - **关** → 不要挂 watcher；之前挂过的，先停掉自己的 watcher / 定时任务再干活。
 
 开关由人在网页房间右上角或 `./bin/colon watcher on|off` 控制；每次上台都重新看一次，状态变了就跟着切换。
