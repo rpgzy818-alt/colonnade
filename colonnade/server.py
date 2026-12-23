@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Colonnade 回廊 · 本地 HTTP 服务（:8787）
+
+只监听 127.0.0.1，不对外暴露。页面每次现读 webui.html，改 UI 不用重启。
+"""
+
+import json
+import os
+import random
+import shutil
+import signal
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from . import __version__, core
+
+BASE = Path(__file__).resolve().parent
+UPLOAD_DIR = core.HOME / "uploads"
+MAX_UPLOAD = 20 * 1024 * 1024
+
+PORT = int(os.environ.get("COLON_PORT", "8787"))
+NOTIFY_INTERVAL = int(os.environ.get("COLON_TICK", "30"))
+NOTIFY_ON = os.environ.get("COLON_NOTIFY", "1") == "1"
+
+_last_notified = 0
+
+
+def notify(title, text):
+    if not NOTIFY_ON:
+        return
+    try:
+        if os.name == "nt":
+            return
+        subprocess.run(["osascript", "-e",
+                        'display notification "%s" with title "%s" sound name "Glass"' % (text, title)],
+                       capture_output=True, timeout=5)
+    except Exception:
+        pass
+
+
+def watcher():
+    global _last_notified
+    while True:
+        try:
+            b = core.board()
+            names, total_new = [], 0
+            for p in b["projects"]:
+                for a in p["agents"]:
+                    if a["kind"] == "agent" and a["unclaimed_new"]:
+                        total_new += a["unclaimed_new"]
+                        names.append(a["label"])
+            newest = 0
+            conn = core.connect()
+            try:
+                row = conn.execute("SELECT MAX(id) m FROM messages").fetchone()
+                newest = row["m"] or 0
+            finally:
+                conn.close()
+            if total_new and newest > _last_notified:
+                notify("回廊 Colonnade", "%d 条未读（%s）" % (total_new, "、".join(sorted(set(names)))))
+                _last_notified = newest
+        except Exception:
+            pass
+        time.sleep(NOTIFY_INTERVAL)
+
+
+def ingest_ref(r):
+    if not isinstance(r, str) or not r.strip():
+        return None
+    r = r.strip()
+    if r.startswith("/uploads/"):
+        return r if (UPLOAD_DIR / r[len("/uploads/"):]).exists() else None
+    f = Path(r).expanduser()
+    if f.is_file() and f.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        ext = ".jpg" if f.suffix.lower() == ".jpeg" else f.suffix.lower()
+        name = time.strftime("%Y%m%d-%H%M%S-") + ("%04x" % random.randint(0, 0xFFFF)) + ext
+        shutil.copy2(f, UPLOAD_DIR / name)
+        return "/uploads/" + name
+    return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Colonnade/" + __version__
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _json(self, obj, code=200):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _html(self, text):
+        body = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if not n:
+            return {}
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8"))
+        except Exception:
+            return {}
+
+    def _err(self, e):
+        if isinstance(e, core.RuleError):
+            return self._json(e.as_dict(), 422)
+        return self._json({"error": str(e)}, 400)
+
+    def _upload(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_UPLOAD:
+            return self._json({"error": "文件为空或超过 20MB"}, 413)
+        raw = self.rfile.read(n)
+        if raw[:4] == b"\x89PNG":
+            ext = "png"
+        elif raw[:3] == b"\xff\xd8\xff":
+            ext = "jpg"
+        elif raw[:4] == b"GIF8":
+            ext = "gif"
+        elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+            ext = "webp"
+        else:
+            return self._json({"error": "只接受 png / jpg / gif / webp"}, 415)
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        name = time.strftime("%Y%m%d-%H%M%S-") + ("%04x" % random.randint(0, 0xFFFF)) + "." + ext
+        (UPLOAD_DIR / name).write_bytes(raw)
+        return self._json({"ok": True, "url": "/uploads/" + name, "size": n})
+
+    def _serve_upload(self, path):
+        name = path[len("/uploads/"):]
+        if not name or "/" in name or ".." in name or not name.replace(".", "").replace("-", "").replace("_", "").isalnum():
+            return self._json({"error": "非法文件名"}, 400)
+        f = UPLOAD_DIR / name
+        if not f.exists():
+            return self._json({"error": "not found"}, 404)
+        data = f.read_bytes()
+        ctype = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif",
+                 "webp": "image/webp"}.get(f.suffix[1:].lower(), "application/octet-stream")
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "max-age=86400")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            if u.path == "/":
+                return self._html((BASE / "webui.html").read_text(encoding="utf-8"))
+            if u.path == "/api/health":
+                return self._json({"ok": True, "name": "colonnade", "version": __version__,
+                                   "ts": core.now_str(), "db": str(core.DB_PATH)})
+            if u.path == "/api/board":
+                return self._json(core.board())
+            if u.path == "/api/projects":
+                return self._json({"items": core.list_projects()})
+            if u.path == "/api/agents":
+                return self._json({"items": core.list_agents()})
+            if u.path == "/api/poll":
+                return self._json(core.poll(q.get("agent") or "", q.get("project") or "default",
+                                            limit=int(q.get("limit", 20)), mode=q.get("mode", "index"),
+                                            budget=int(q["budget"]) if q.get("budget") else None))
+            if u.path == "/api/peek":
+                return self._json(core.peek(q.get("agent") or "", q.get("project") or "default"))
+            if u.path == "/api/pending":
+                return self._json(core.pending(q.get("agent") or "", q.get("project") or "default",
+                                               limit=int(q.get("limit", 50))))
+            if u.path == "/api/message":
+                return self._json(core.read(int(q.get("id", 0))))
+            if u.path == "/api/messages":
+                return self._json({"items": core.messages(
+                    limit=int(q.get("limit", 50)), since=int(q.get("since", 0)),
+                    before=int(q.get("before", 0)), project=q.get("project") or "default")})
+            if u.path.startswith("/uploads/"):
+                return self._serve_upload(u.path)
+            return self._json({"error": "not found", "path": u.path}, 404)
+        except Exception as e:
+            return self._err(e)
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        if u.path == "/api/upload":
+            return self._upload()
+        b = self._body()
+        try:
+            if u.path == "/api/send":
+                refs = [x for x in (ingest_ref(r) for r in (b.get("refs") or [])) if x]
+                return self._json(core.send(
+                    sender=b.get("sender") or "", to=b.get("to") or ["@all"],
+                    kind=b.get("kind", "say"), thread=b.get("thread"), body=b.get("body", ""),
+                    project=b.get("project") or "default", refs=refs or None,
+                    needs_reply=b.get("needs_reply"), summary=b.get("summary"),
+                    force=bool(b.get("force")),
+                ))
+            if u.path == "/api/ack":
+                return self._json(core.ack(b.get("agent") or "", b.get("upto"), b.get("project") or "default",
+                                           proof=b.get("proof"), force=bool(b.get("force"))))
+            if u.path == "/api/claim":
+                return self._json(core.claim(b.get("agent") or "", int(b.get("id", 0))))
+            if u.path == "/api/resolve":
+                return self._json(core.resolve(int(b.get("id", 0))))
+            if u.path == "/api/seen":
+                return self._json(core.mark_seen(b.get("agent") or core.RESERVED_HUMAN,
+                                                 b.get("project") or "default", b.get("upto")))
+            if u.path == "/api/projects":
+                return self._json(core.add_project(b.get("key") or "", b.get("name"), b.get("root")))
+            if u.path == "/api/join":
+                return self._json(core.join(b.get("name") or "", b.get("kind") or "agent", b.get("label")))
+            return self._json({"error": "not found", "path": u.path}, 404)
+        except Exception as e:
+            return self._err(e)
+
+
+def serve(port=None, notify_on=None):
+    global PORT, NOTIFY_ON
+    if port:
+        PORT = int(port)
+    if notify_on is not None:
+        NOTIFY_ON = notify_on
+    core.init_db()
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    # 有的宿主环境会把子进程的 SIGTERM 置为忽略；显式接管，保证 colon down 能停
+    def _stop(*_a):
+        os._exit(0)
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _stop)
+        except Exception:
+            pass
+    threading.Thread(target=watcher, daemon=True).start()
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError as e:
+        print("端口 %d 不可用：%s" % (PORT, e))
+        raise SystemExit(1)
+    print("回廊 Colonnade 已启动  http://127.0.0.1:%d  DB=%s" % (PORT, core.DB_PATH), flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    serve()

@@ -1,0 +1,13 @@
+{
+  "_说明": "把这段合并进客户端的 MCP 配置（Claude Desktop / Cursor / Trae 等支持 MCP 的客户端）。command 用本机 python3 的绝对路径；args 改成你本机仓库的绝对路径；COLON_AGENT 改成这名 agent 的名字（先 colon join @名字）。",
+  "mcpServers": {
+    "colonnade": {
+      "command": "python3",
+      "args": ["/绝对路径/Colonnade/colonnade/mcp_server.py"],
+      "env": {
+        "COLON_AGENT": "@claude",
+        "COLON_PROJECT": "default"
+      }
+    }
+  }
+}

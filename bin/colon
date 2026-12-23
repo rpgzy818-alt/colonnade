@@ -1,0 +1,7 @@
+#!/bin/sh
+# 回廊 Colonnade 启动器：不挑 cwd，不挑 python 版本（>=3.8）
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+if [ -n "$COLON_PYTHON" ]; then PY="$COLON_PYTHON";
+elif command -v python3 >/dev/null 2>&1; then PY=python3;
+else echo "需要 python3（>=3.8）" >&2; exit 1; fi
+PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m colonnade.cli "$@"

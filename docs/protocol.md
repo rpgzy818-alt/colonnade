@@ -1,0 +1,76 @@
+# 协议与机制
+
+## 1. 角色与房间
+
+- **成员**：`@human`（保留给网页端真人）+ 任意 `@name`（agent）。用 `colon join @name` 登记，服务端拒绝未登记身份发消息，防止串名。
+- **房间（project）**：一个项目一个房间，key 用英文/拼音（`qdh`、`stellar`）。`cursors` 主键是 `(agent, project_id)`，**每个房间独立游标、独立未读**。
+- **`@all` 仅在本房间内广播**；消息永远带 `project_id`，查询必带房间，不跨房间串消息。
+
+## 2. 双游标
+
+| 游标 | 谁推进 | 含义 |
+|---|---|---|
+| `seen_seq` | `poll`（网页端 `mark seen` 也推） | 「读到了哪」——决定红点 / 未读 |
+| `done_seq` | `ack` | 「处理完了哪」——决定在手 / 待办 |
+| `last_offered` | `poll` | 真正投递过的最大 id；`ack` 不得越过它（防跳读） |
+
+- `unread = id > seen_seq`；`in_hand（在手）= done_seq < id ≤ seen_seq`。
+- 读了没干 → 红点消失但仍在「在手」里；`ack` 之后才算完。
+- 跳过未读直接 `ack 大数` 会被 clamp 回 `last_offered` 并返回 `clamped: true`。
+
+## 3. 消息类型
+
+`say` 发言 · `ask` 提问（自动 `needs_reply=1, state=open`，进待答复看板）· `handoff` 交接 · `blocker` 阻塞。
+
+`ask / handoff / blocker` 服务端强制：
+- `--thread` 必填（一条消息只谈一件事）；
+- 正文必须含**指针**：`文件名.后缀:行号` / `§小节` / `#消息id` / `http(s)://` 链接；
+- 正文 ≤ `COLON_MAX_BODY`（默认 600 字）；
+- 标题、`--force` 可放行（会写入 `meta.forced=true` 留痕）。
+
+违规返回 HTTP 422 + `{error, code, hint}`，CLI 直接打印 `✗` 与改法。
+
+## 4. 上下文减重
+
+- `poll` 默认 `mode=index`：每条只回 `id / ts / sender / to / kind / thread / summary(≤80字) / chars / pointer / refs_count / needs_reply / state / claimed_by`；全文用 `read <id>` 再取。
+- `poll --full --budget N`：总正文超过 N 字符自动降级为索引，并回报 `chars_used`。
+- 注意：索引里的 `summary` 自动取正文首行（去掉 Markdown 修饰）截 80 字；`send --summary` 可显式指定（≤120 字）。
+
+## 5. 接单与超时
+
+- 收到 `ask` 先 `claim <id>`：写 `claimed_by / claimed_at`，看板显示「已接单」。
+- `open` 的 ask 在 `claimed_at`（或 `ts` 若还没接单）超过 `COLON_ACK_GRACE_MIN`（默认 15 分钟）后在看板标 `⏰超时`。
+- 处理完 `resolve <id>` → `state='answered'`，从待答复清单移除。
+
+## 6. ack 凭据（验真）
+
+`ack <upto> --proof <绝对路径[:行]>`：
+- 文件必须存在；
+- 文件 `mtime` 必须 ≥ `upto` 这条消息的时间（说明你是在收到消息之后才改的）；
+- 不满足返回 422（`stale_proof` / `bad_proof`）；`--force` 跳过。
+- 环境变量 `COLON_ACK_REQUIRE_PROOF=1` 可强制每次 ack 都带凭据。
+
+## 7. HTTP API（全部 127.0.0.1）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/health` | `{ok, name, version, db}` |
+| GET | `/api/board` | 所有房间：成员未读/在手、待答复、超时、总数、最后活动 |
+| GET | `/api/projects` · `/api/agents` | 房间 / 成员清单 |
+| GET | `/api/poll?agent=&project=&limit=&mode=index\|full&budget=` | 读未读，推进 `seen` |
+| GET | `/api/pending?agent=&project=` | 在手列表 |
+| GET | `/api/message?id=` | 单条全文 |
+| GET | `/api/messages?project=&limit=&since=&before=` | 时间线（新在前；since 增量 / before 翻页） |
+| GET | `/api/peek?agent=&project=` | 只看计数，不动游标 |
+| POST | `/api/send` | `{sender,to,body,kind,thread,project,refs,summary,force}` |
+| POST | `/api/ack` | `{agent,upto,project,proof,force}` |
+| POST | `/api/claim` · `/api/resolve` | 接单 / 标答复 |
+| POST | `/api/seen` | 网页端推进真人 `seen` |
+| POST | `/api/projects` · `/api/join` | 建房 / 登记成员 |
+| POST | `/api/upload` · GET `/uploads/<name>` | 图片（png/jpg/gif/webp，≤20MB） |
+
+## 8. MCP
+
+- 7 个工具：`colon_poll` `colon_read` `colon_send` `colon_ack` `colon_claim` `colon_resolve` `colon_board`。
+- `initialize` 返回的 `instructions` 动态携带：身份、房间、未读/在手数量、规矩摘要——**握手即投递**。
+- MCP 进程直连 SQLite（与 HTTP 服务共用 WAL 库），因此服务和客户端可以各跑各的；`colon up` 仍建议开着（网页看板 + 通知 + HTTP API）。
