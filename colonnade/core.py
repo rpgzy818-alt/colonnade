@@ -73,6 +73,9 @@ def now_str():
 
 
 def connect():
+    global DB_PATH
+    # 每次连接时重读 COLON_DB：避免测试/多进程在导入 core 后才设置环境变量而误写生产库
+    DB_PATH = Path(os.environ.get("COLON_DB", str(HOME / "colonnade.db")))
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_PATH), timeout=10)
     conn.row_factory = sqlite3.Row

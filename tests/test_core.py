@@ -336,6 +336,26 @@ class ColonnadeTest(unittest.TestCase):
         t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "卡住的事"][0]
         self.assertEqual(t["status"], "blocked")
 
+    def test_db_path_follows_env_after_import(self):
+        """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""
+        original_env = os.environ.get("COLON_DB")
+        original_path = core.DB_PATH
+        with tempfile.TemporaryDirectory(prefix="colonnade-env-") as td:
+            other = Path(td) / "other.db"
+            os.environ["COLON_DB"] = str(other)
+            try:
+                conn = core.connect()
+                conn.close()
+                self.assertEqual(core.DB_PATH, other)
+                self.assertTrue(other.exists())
+            finally:
+                if original_env is None:
+                    os.environ.pop("COLON_DB", None)
+                else:
+                    os.environ["COLON_DB"] = original_env
+                core.connect().close()
+        self.assertEqual(core.DB_PATH, original_path)
+
 
 if __name__ == "__main__":
     unittest.main()
