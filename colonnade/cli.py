@@ -434,6 +434,33 @@ def cmd_project(args):
     print("房间就绪：%s（%s）" % (r["key"], r["name"]))
 
 
+def cmd_brief(args):
+    ref = getattr(args, "ref_opt", None) or getattr(args, "ref", None)
+    if not ref:
+        print("用法：colon brief <$12|thread> [--out 交接.md]", file=sys.stderr)
+        raise SystemExit(2)
+    payload = {"project": _project(args), "ref": ref}
+    if getattr(args, "out", None):
+        payload["out"] = args.out
+    r = _http("POST", "/api/task/brief", payload)
+    _die_if_error(r)
+    print("已生成交接卡：$%s「%s」→ %s（补齐【待填】后发 wire handoff，ref=该文件）" %
+          (r["task_id"], r["thread"], r["path"]))
+
+
+def cmd_resume(args):
+    ref = getattr(args, "ref_opt", None) or getattr(args, "ref", None)
+    if not ref:
+        print("用法：colon resume <$12|thread> [--card 交接卡路径]", file=sys.stderr)
+        raise SystemExit(2)
+    q = {"project": _project(args), "ref": ref}
+    if getattr(args, "card", None):
+        q["card"] = args.card
+    r = _http("GET", "/api/task/resume?" + urllib.parse.urlencode(q))
+    _die_if_error(r)
+    print(r["text"], end="")
+
+
 def cmd_role(args):
     proj = _project(args)
     who = args.agent if args.agent.startswith("@") else "@" + args.agent
@@ -600,8 +627,11 @@ def cmd_poll(args):
                                 **({"budget": args.budget} if args.budget else {})})
     d = _http("GET", "/api/poll?" + q)
     _die_if_error(d)
+    hint = d.get("context_hint")
     if not d["items"]:
         print("没有新消息（%s · seen=%d done=%d）" % (d["project"], d["cursor"], d["cursor"]))
+        if hint:
+            print("⚠ " + hint.get("text", ""))
         return
     print("未读 %d 条 · %s · 投递 %d→%d（在手 %d 条，ack 后清）" %
           (d["count"], d["project"], d["cursor"], d["next_seq"], d["in_hand"]))
@@ -627,6 +657,8 @@ def cmd_poll(args):
             print("   " + " · ".join(extra) + " → colon read %d 看全文" % m["id"])
     if d["mode"] != "full":
         print("\n读完用 colon read <id>；处理完用 colon ack %d --proof <文件:行>" % d["next_seq"])
+    if hint:
+        print("⚠ " + hint.get("text", ""))
 
 
 def cmd_read(args):
@@ -754,6 +786,11 @@ def cmd_task(args):
                 print("     最近：%s（%s）" % (_short(t["latest_text"], 64), (t["latest_ts"] or "")[5:16]))
         if not d["tasks"]:
             print("还没有事。用 colon task new \"标题\" --to @claude 派一件。")
+        ctx = d.get("context") or {}
+        if ctx.get("level") in ("yellow", "orange"):
+            sh = ctx.get("since_handoff") or {}
+            print("⚠ 上下文提示：%s（距上次交接 %s 条 / %s 字；%s）" %
+                  (ctx.get("label"), sh.get("messages", 0), sh.get("chars", 0), ctx.get("note") or ""))
         return
     if args.action in ("priority", "rank"):
         ref, val = args.arg, getattr(args, "arg2", None)
@@ -981,6 +1018,16 @@ def build_parser():
 
     sp = add("resolve", cmd_resolve, "把某条 ask 标为已答复")
     sp.add_argument("id", type=int)
+
+    sp = add("brief", cmd_brief, "生成六段一页纸交接卡骨架并写盘：colon brief $12 [--out 交接.md]")
+    sp.add_argument("ref", nargs="?")
+    sp.add_argument("--thread", dest="ref_opt", help="任务号或 thread（同位置参数）")
+    sp.add_argument("--out", help="交接卡写入路径（默认项目 handoffs/ 或 ~/.colonnade/handoffs/<房间>/）")
+
+    sp = add("resume", cmd_resume, "生成新会话开场提示语（复制即用）：colon resume $12 [--card 交接卡路径]")
+    sp.add_argument("ref", nargs="?")
+    sp.add_argument("--thread", dest="ref_opt", help="任务号或 thread（同位置参数）")
+    sp.add_argument("--card", help="交接卡路径（默认自动找 handoffs/ 下的卡）")
 
     sp = add("task", cmd_task, "人面看板：task list [--sort] / new / done / reopen / nudge / priority / rank")
     sp.add_argument("action", choices=["list", "new", "done", "reopen", "nudge", "priority", "rank"])

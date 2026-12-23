@@ -539,6 +539,56 @@ class ColonnadeTest(unittest.TestCase):
         core.archive_project("p1")
         self.assertIn("已关闭（归档）", core.export_room_md("p1")["markdown"])
 
+    # ---------- 上下文体量提醒 / 交接卡 / 开场词（$6 二期） ----------
+    def test_context_volume_levels_and_handoff_reset(self):
+        old = (core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS)
+        core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS = 2, 99999, 5, 99999
+        try:
+            for i in range(3):
+                core.send("@alice", "@bob", "看 a.md:%d 消息%d" % (i + 1, i), kind="say", thread="体量任务", project="p1")
+            d = core.tasks("p1")
+            t = [x for x in d["tasks"] if x["thread"] == "体量任务"][0]
+            self.assertEqual(t["size"], {"messages": 3, "chars": t["size"]["chars"]})
+            self.assertEqual(t["context"]["level"], "yellow")
+            self.assertEqual(d["context"]["since_handoff"]["messages"], 3)
+            for i in range(3):
+                core.send("@alice", "@bob", "看 b.md:%d 补充%d" % (i + 1, i), kind="say", thread="其他任务", project="p1")
+            d2 = core.tasks("p1")
+            self.assertEqual(d2["context"]["level"], "orange")
+            self.assertEqual(d2["context"]["since_handoff"]["messages"], 6)
+            info = core.poll("@bob", "p1")
+            self.assertIsNotNone(info["context_hint"])
+            self.assertEqual(info["context_hint"]["level"], "orange")
+            # wire handoff 重置基线
+            time.sleep(1.05)
+            core.wire_post("@alice", "@human", "体量任务", "handoff", ref="handoffs/task-1.md:1", note="交接", project="p1")
+            d3 = core.tasks("p1")
+            self.assertEqual(d3["context"]["since_handoff"]["messages"], 0)
+            self.assertNotEqual(d3["context"]["level"], "orange")
+        finally:
+            core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS = old
+
+    def test_brief_markdown_and_resume_text(self):
+        core.dispatch_human("交接卡测试", "@bob", detail="目标说明", project="p1")
+        tid = [t for t in core.tasks("p1")["tasks"] if t["thread"] == "交接卡测试"][0]["task_id"]
+        with tempfile.TemporaryDirectory(prefix="colonnade-brief-") as td:
+            out = str(Path(td) / "brief.md")
+            b = core.generate_brief("p1", "$%d" % tid, out=out)
+            self.assertEqual(b["task_id"], tid)
+            self.assertTrue(Path(out).exists())
+            md = Path(out).read_text(encoding="utf-8")
+            for sec in ("## 1. 目标（一句话）", "## 2. 已完成（带指针）", "## 3. 未完成 / 下一步",
+                        "## 4. 关键决策", "## 5. 未决问题 / 阻塞", "## 6. 不能忘的约束 + 回廊指针"):
+                self.assertIn(sec, md)
+            self.assertIn("$%d" % tid, md)
+            self.assertIn("wire handoff", md)
+            rs = core.resume_text("p1", "$%d" % tid, card=out)
+            self.assertIn("你是 @bob", rs["text"])
+            self.assertIn(out, rs["text"])
+            self.assertIn("读交接卡", rs["text"])
+            self.assertIn("whoami", rs["text"])
+            self.assertEqual(rs["owner"], "@bob")
+
     def test_db_path_follows_env_after_import(self):
         """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""
         original_env = os.environ.get("COLON_DB")

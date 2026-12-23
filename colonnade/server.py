@@ -198,6 +198,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/tasks":
                 return self._json(core.tasks(q.get("project") or "default",
                                              sort=q.get("sort") or "latest"))
+            if u.path == "/api/task/resume":
+                return self._json(core.resume_text(
+                    project=q.get("project") or "default", ref=q.get("ref") or q.get("thread") or "",
+                    card=q.get("card") or None))
             if u.path == "/api/wire":
                 return self._json({"items": core.wire_list(q.get("project") or "default",
                                                            thread=q.get("thread"),
@@ -308,6 +312,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.dispatch_human(
                     b.get("title") or "", b.get("to") or "", detail=b.get("detail") or "",
                     project=b.get("project") or "default", ref=b.get("ref")))
+            if u.path == "/api/task/brief":
+                return self._json(core.generate_brief(
+                    project=b.get("project") or "default", ref=b.get("ref") or b.get("thread") or "",
+                    out=b.get("out") or None))
             if u.path == "/api/task/meta":
                 return self._json(core.set_task_meta(
                     project=b.get("project") or "default", ref=b.get("ref") or "",

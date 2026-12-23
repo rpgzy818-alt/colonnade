@@ -462,6 +462,132 @@ def export_room_md(key):
             "note": "仅文字记录，不含图片与附件文件"}
 
 
+# ---------------------------------------------------------------- 上下文体量提醒 / 交接卡 / 开场词（$6 二期）
+
+CTX_THREAD_MSGS = _env_int("COLON_CTX_THREAD_MSGS", 60)
+CTX_THREAD_CHARS = _env_int("COLON_CTX_THREAD_CHARS", 20000)
+CTX_ROOM_MSGS = _env_int("COLON_CTX_ROOM_MSGS", 90)
+CTX_ROOM_CHARS = _env_int("COLON_CTX_ROOM_CHARS", 30000)
+CTX_LABELS = {"ok": "正常", "yellow": "会话有点长了，可准备交接", "orange": "建议新开会话"}
+CTX_NOTE = "按房间可见消息条数/字数统计，是体量代理指标，不是模型实际 token"
+
+
+def _room_since_handoff(conn, pid):
+    """距最近一次 wire handoff（或建房）以来的消息条数与字数；handoff 后重置基线。"""
+    row = conn.execute("SELECT MAX(ts) AS t FROM wire WHERE project_id=? AND op='handoff'", (pid,)).fetchone()
+    base = row["t"] if row and row["t"] else ""
+    r = conn.execute(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(body)),0) AS c FROM messages WHERE project_id=? AND ts > ?",
+        (pid, base)).fetchone()
+    return {"messages": r["n"], "chars": r["c"], "baseline_ts": base or None}
+
+
+def _brief_default_path(row, task_id):
+    key = row.get("key") or "default"
+    root = (row.get("root") or "").strip()
+    base = (Path(root).expanduser() / "handoffs") if root else (HOME / "handoffs" / key)
+    return base / ("task-%s-%s.md" % (task_id, time.strftime("%Y-%m-%d")))
+
+
+def generate_brief(project="default", ref="", out=None):
+    """生成六段一页纸交接卡骨架并写盘（不进消息正文）。完成后由 Agent/人补齐并发 wire handoff。"""
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        prow = dict(conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone())
+        _sync_task_meta(conn, pid)
+        trow = _resolve_task_ref(conn, pid, ref)
+        thread = trow["thread"]
+        msgs = [_row_to_dict(r, full=True) for r in conn.execute(
+            "SELECT * FROM messages WHERE project_id=? AND thread=? ORDER BY id ASC", (pid, thread)).fetchall()]
+        wires = [_wire_row(r) for r in conn.execute(
+            "SELECT * FROM wire WHERE project_id=? AND thread=? ORDER BY id ASC", (pid, thread)).fetchall()]
+        conn.commit()
+    finally:
+        conn.close()
+    tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
+    path = Path(out).expanduser() if out else _brief_default_path(prow, trow["task_id"])
+    tid = trow["task_id"]
+    if msgs:
+        last = msgs[-1]
+        last_line = "#%s · %s · %s：%s" % (last.get("id"), last.get("ts"), last.get("sender"),
+                                           (last.get("summary") or "")[:60])
+    else:
+        last_line = "（暂无消息）"
+    parts = [
+        "# 交接卡 · $%s %s（%s）" % (tid, thread, time.strftime("%Y-%m-%d")),
+        "",
+        "> 由 `colon brief` 生成骨架；请补齐【待填】项。≤1 页、每条带指针、不复述聊天记录；完成后写回本文件并发 `wire handoff`（ref=本文件路径）重置体量基线。",
+        "",
+        "## 1. 目标（一句话）",
+        "【待填】要达成什么、验收标准是什么。",
+        "",
+        "## 2. 已完成（带指针）",
+        "- [ ] 【待填】事项 —— 证据：文件:行 / 提交号 / #消息号",
+        "",
+        "## 3. 未完成 / 下一步（最多 3 条，按顺序）",
+        "1. 【待填】具体动作 → 验收方式",
+        "",
+        "## 4. 关键决策（谁定的、为什么）",
+        "- 【待填】决定：……；原因：……（谁定的）",
+        "",
+        "## 5. 未决问题 / 阻塞",
+        "- 【待填】无则写「无」",
+        "",
+        "## 6. 不能忘的约束 + 回廊指针",
+        "- 约束：【待填】",
+        "- 房间：%s　任务：$%s　线程：%s" % (project, tid, thread),
+        "- 状态：%s　负责人：%s" % (tinfo.get("status_label") or "—", tinfo.get("owner") or "—"),
+        "- 最近消息：%s" % last_line,
+        "- 未读/在手：见 `colon pending` / `colon poll`",
+        "- 生成时间：%s" % now_str(),
+        "",
+    ]
+    md = "\n".join(parts)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(md, encoding="utf-8")
+    return {"ok": True, "task_id": tid, "thread": thread, "path": str(path),
+            "markdown": md, "messages": len(msgs), "wires": len(wires)}
+
+
+def resume_text(project="default", ref="", card=None):
+    """生成新会话开场提示语（复制即用）：读交接卡 → 上回廊 → 只做未完成项。"""
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        prow = dict(conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone())
+        _sync_task_meta(conn, pid)
+        trow = _resolve_task_ref(conn, pid, ref)
+        conn.commit()
+    finally:
+        conn.close()
+    tid, thread = trow["task_id"], trow["thread"]
+    tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
+    owner = tinfo.get("owner") or "@agent"
+    role = ""
+    if owner and owner != "@agent":
+        conn = connect()
+        try:
+            rr = conn.execute("SELECT role FROM room_members WHERE project_id=? AND agent=?",
+                              (pid, owner)).fetchone()
+            role = (rr["role"] if rr else "") or ""
+        finally:
+            conn.close()
+    default_card = _brief_default_path(prow, tid)
+    card_path = card or (str(default_card) if default_card.exists()
+                         else "<交接卡路径：先运行 colon brief --thread $%s>" % tid)
+    who = owner + ("（职责：%s）" % role if role else "")
+    lines = [
+        "你是 %s（回廊「%s」房间），接续任务 $%s「%s」。" % (who, project, tid, thread),
+        "先读交接卡：%s" % card_path,
+        "然后按回廊规矩上回廊：./bin/colon --as %s --project %s whoami → poll → 读未读" % (owner, project),
+        "再按交接卡第 3 节「未完成 / 下一步」继续；办完在本线程回复并 ack。",
+        "硬约束见交接卡第 6 节；不要重复第 4 节里的已否决方案。",
+    ]
+    return {"ok": True, "task_id": tid, "thread": thread, "owner": owner,
+            "card_path": card_path, "text": "\n".join(lines) + "\n"}
+
+
 # ---------------------------------------------------------------- 成员
 
 def join(name, kind="agent", label=None, project=None, role=None):
@@ -799,11 +925,18 @@ def poll(agent, project="default", limit=20, mode="index", budget=None):
             "SELECT COUNT(*) AS n FROM messages WHERE project_id=? AND id > ? AND id <= ? AND sender != ? AND " + sql,
             (pid, done, next_seq, agent, pat),
         ).fetchone()["n"]
+        since = _room_since_handoff(conn, pid)
     finally:
         conn.close()
+    hint = None
+    if since["messages"] > CTX_ROOM_MSGS or since["chars"] > CTX_ROOM_CHARS:
+        hint = {"level": "orange", "label": CTX_LABELS["orange"],
+                "messages": since["messages"], "chars": since["chars"],
+                "text": "提示：距上次交接已有 %d 条 / %d 字，建议用 colon brief 写交接卡后新开会话。" %
+                        (since["messages"], since["chars"])}
     out = {"agent": agent, "project": project, "cursor": last, "next_seq": next_seq,
            "count": len(items), "mode": effective, "unread_left": new_left,
-           "in_hand": in_hand, "items": items}
+           "in_hand": in_hand, "items": items, "context_hint": hint}
     if budget is not None:
         out["budget"] = budget
         out["chars_used"] = used
@@ -1429,6 +1562,7 @@ def tasks(project="default", sort="latest"):
             "latest_ts": latest_ts, "latest_text": latest_text,
             "next": nxt, "actions": actions,
             "msg_count": len(ms), "wire_count": len(ws),
+            "size": {"messages": len(ms), "chars": sum(len(m.get("body") or "") for m in ms)},
             "last_wire": ({"op": last_w["op"], "sender": last_w["sender"], "ts": last_w["ts"],
                            "ref": last_w.get("ref"), "digest": last_w.get("digest"),
                            "note": last_w.get("note")} if last_w else None),
@@ -1445,7 +1579,27 @@ def tasks(project="default", sort="latest"):
         out.sort(key=lambda x: (x.get("rank") or 0, x.get("task_id") or 0))
     else:
         out.sort(key=lambda x: (-_ts_key(x), -x.get("sort_id", 0)))
-    return {"project": project, "sort": sort, "generated_at": now_str(), "stats": stats,
+    # 上下文体量提示（纯本地代理指标，不是模型 token）
+    for t in out:
+        sz = t["size"]
+        lvl = "yellow" if (sz["messages"] > CTX_THREAD_MSGS or sz["chars"] > CTX_THREAD_CHARS) else "ok"
+        t["context"] = {"level": lvl, "label": CTX_LABELS[lvl]}
+    conn = connect()
+    try:
+        since = _room_since_handoff(conn, pid)
+    finally:
+        conn.close()
+    if since["messages"] > CTX_ROOM_MSGS or since["chars"] > CTX_ROOM_CHARS:
+        room_lvl, room_label = "orange", CTX_LABELS["orange"]
+    elif any(t["context"]["level"] == "yellow" for t in out):
+        room_lvl, room_label = "yellow", "有任务单线程体量偏大，可准备交接"
+    else:
+        room_lvl, room_label = "ok", CTX_LABELS["ok"]
+    ctx = {"mode": "volume_estimate", "note": CTX_NOTE,
+           "thresholds": {"thread_msgs": CTX_THREAD_MSGS, "thread_chars": CTX_THREAD_CHARS,
+                          "room_msgs": CTX_ROOM_MSGS, "room_chars": CTX_ROOM_CHARS},
+           "since_handoff": since, "level": room_lvl, "label": room_label}
+    return {"project": project, "sort": sort, "context": ctx, "generated_at": now_str(), "stats": stats,
             "total": len(out), "tasks": out, "status_label": STATUS_LABEL}
 
 
