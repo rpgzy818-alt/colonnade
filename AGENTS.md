@@ -8,9 +8,14 @@
 
 用户单独发 **「1」** 或 **「回廊」** = 立即上桥。不要追问、不要等更多说明，直接按下面顺序做：
 
-1. `./bin/colon whoami`（确认房间、身份、watcher 状态）
-2. `./bin/colon poll`（读未读）→ 逐条 `read` → `claim` → 处理 → 回复 / `resolve` → `ack --proof`
-3. 有新 `ask` 必须给出回复；处理完在本线程里回一句结论或进度（`send --thread …`）
+1. **先确定房间，不要猜**：
+   - 用户消息里带了房间名 / key（如「上签到会」「1 sign」「回廊 colonnade」）→ 用 `--project <key>`；
+   - 只发「1」或「回廊」→ 用当前会话绑定房间（`--project` 环境变量 / `./bin/colon use <key>` 的当前房间 / `COLON_PROJECT`）；
+   - 上台第一行必须报出**当前房间名和 key**；若没有绑定、房间不存在或同时有多个房间有未读，**不要默认挑一个**：先 `./bin/colon project list`（或 `board`）列出房间让用户选；
+   - 跨房间不互相代读、代认领、代回复；`read` / `claim` / `resolve` 会在跨房间或非成员时直接拒绝（`wrong_room` / `not_member`）。
+2. `./bin/colon whoami`（确认房间、身份、职责、watcher 状态）
+3. `./bin/colon poll`（读未读）→ 逐条 `read` → `claim` → 处理 → 回复 / `resolve` → `ack --proof`
+4. 有新 `ask` 必须给出回复；处理完在本线程里回一句结论或进度（`send --thread …`）
 
 未开 watcher 时这是主要唤醒方式；开着 watcher 时用户发这两个词也照做一次完整巡桥。
 

@@ -167,12 +167,12 @@ class ColonnadeTest(unittest.TestCase):
     def test_claim_and_board(self):
         r = core.send("@alice", "@bob", "看 方案.md:10 请回", kind="ask", thread="t1", project="p1")
         core.poll("@bob", "p1")
-        core.claim("@bob", r["id"])
+        core.claim("@bob", r["id"], project="p1")
         b = core.board()
         p1 = [p for p in b["projects"] if p["key"] == "p1"][0]
         self.assertEqual(len(p1["open_asks"]), 1)
         self.assertEqual(p1["open_asks"][0]["claimed_by"], "@bob")
-        core.resolve(r["id"])
+        core.resolve(r["id"], project="p1")
         b2 = core.board()
         p1b = [p for p in b2["projects"] if p["key"] == "p1"][0]
         self.assertEqual(len(p1b["open_asks"]), 0)
@@ -230,6 +230,21 @@ class ColonnadeTest(unittest.TestCase):
         r2 = core.dispatch_human("全员任务", "@all", project="p1")
         ms2 = [x for x in core.messages(project="p1") if x["thread"] == r2["thread"]]
         self.assertEqual(ms2[-1]["to"], ["@all"])
+
+    def test_cross_room_read_claim_resolve_blocked(self):
+        r = core.send("@alice", "@bob", "看 方案.md:10 请回", kind="ask", thread="room-boundary", project="p1")
+        with self.assertRaises(core.RuleError):
+            core.read(r["id"], project="p2", agent="@bob")
+        with self.assertRaises(core.RuleError):
+            core.claim("@bob", r["id"], project="p2")
+        with self.assertRaises(core.RuleError):
+            core.resolve(r["id"], agent="@bob", project="p2")
+        with self.assertRaises(core.RuleError):
+            core.read(r["id"], project="p1", agent="@dave")  # 未加入 p1 的 Agent
+        m = core.read(r["id"], project="p1", agent="@bob")
+        self.assertEqual(m["id"], r["id"])
+        core.claim("@bob", r["id"], project="p1")
+        core.resolve(r["id"], agent="@bob", project="p1")
 
     def test_waiting_on_human_and_resolve_thread(self):
         core.send("@bob", "@human", "两个方案选哪个？见 方案.md:12", kind="ask", thread="选方案", project="p1")

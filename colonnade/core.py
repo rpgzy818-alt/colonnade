@@ -594,12 +594,26 @@ def poll(agent, project="default", limit=20, mode="index", budget=None):
     return out
 
 
-def read(msg_id):
+def _check_room_access(conn, row, project, agent, what="读取"):
+    """房间硬边界：单条消息操作必须属于当前房间，Agent 还必须是该房间成员。"""
+    if project is None:
+        return
+    pid = _pid(conn, project)
+    if row["project_id"] != pid:
+        raise RuleError("wrong_room", "消息 #%s 不在当前房间「%s」，不能%s" % (row["id"], project, what),
+                        "先确认当前房间（colon whoami / colon use <key>），跨房间消息不可见也不可操作")
+    if agent and agent != RESERVED_HUMAN and not _is_member(conn, pid, agent):
+        raise RuleError("not_member", "%s 还没加入房间「%s」，不能%s消息" % (agent, project, what),
+                        "先加入房间：colon join %s --project %s" % (agent, project))
+
+
+def read(msg_id, project=None, agent=None):
     conn = connect()
     try:
         row = conn.execute("SELECT * FROM messages WHERE id=?", (int(msg_id),)).fetchone()
         if not row:
             raise RuleError("not_found", "消息不存在：#%s" % msg_id)
+        _check_room_access(conn, row, project, agent, "读取")
         return _row_to_dict(row, full=True)
     finally:
         conn.close()
@@ -687,12 +701,14 @@ def ack(agent, upto=None, project="default", proof=None, force=False):
     return out
 
 
-def claim(agent, msg_id):
+def claim(agent, msg_id, project=None):
     conn = connect()
     try:
-        row = conn.execute("SELECT id FROM messages WHERE id=?", (int(msg_id),)).fetchone()
+        row = conn.execute("SELECT * FROM messages WHERE id=?", (int(msg_id),)).fetchone()
         if not row:
             raise RuleError("not_found", "消息不存在：#%s" % msg_id)
+        check_agent(conn, agent)
+        _check_room_access(conn, row, project, agent, "认领")
         conn.execute("UPDATE messages SET claimed_by=?, claimed_at=? WHERE id=?", (agent, now_str(), int(msg_id)))
         conn.commit()
         return {"ok": True, "id": int(msg_id), "claimed_by": agent, "claimed_at": now_str()}
@@ -700,9 +716,13 @@ def claim(agent, msg_id):
         conn.close()
 
 
-def resolve(msg_id, agent=None):
+def resolve(msg_id, agent=None, project=None):
     conn = connect()
     try:
+        row = conn.execute("SELECT * FROM messages WHERE id=?", (int(msg_id),)).fetchone()
+        if not row:
+            raise RuleError("not_found", "消息不存在：#%s" % msg_id)
+        _check_room_access(conn, row, project, agent, "标记答复")
         conn.execute("UPDATE messages SET state='answered' WHERE id=?", (int(msg_id),))
         conn.commit()
         return {"ok": True, "id": int(msg_id), "state": "answered"}

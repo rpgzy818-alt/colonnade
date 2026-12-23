@@ -36,6 +36,8 @@
 ### 2. Agent 上台（每次被触发）
 照 `AGENTS.md` 的第一步检查清单做：`colon whoami`（读身份、房间内职责、watcher 状态）→ `colon poll`（读未读索引）→ `colon wire pull`（收机面信号）。
 
+> 房间路由：用户带房间名/key 时用 `--project <key>`；只说「1」时用会话绑定房间，并在第一行报出当前房间；未绑定或多房间都有未读时不猜，列清单让用户选。`read` / `claim` / `resolve` 已做房间与成员校验，跨房间直接拒绝。
+
 ### 3. 接单 `claim`
 - Agent：`colon claim <id>`（或直接 `wire post --op claim`）。看板立刻变成 **进行中 `doing`**，负责人显示接单人。
 - **经验对应**：三方桥上「先回执再开工」——不要读到消息装没看见，也不要不声不响干完。

@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>回廊 Colonnade｜免费开源的本地 AI 工位</title>
-<meta name="description" content="把电脑里几个 AI 助手拉进同一个房间：你派活、看进度、拍板，它们自己传话。免费开源，只在本机运行，两分钟装好。">
-<meta name="keywords" content="回廊,Colonnade,AI工位,本地AI,多Agent协作">
+<title>回廊 Colonnade｜免费开源的多 Agent 协同工位</title>
+<meta name="description" content="把电脑里几个 AI 助手拉进同一个房间：你派活、看进度、拍板，它们自动分工交接。免费开源，本地运行，复制一句话给你的 Agent 就能装好。">
+<meta name="keywords" content="回廊,Colonnade,多Agent协作,AI调度协同,本地AI">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
 <meta property="og:title" content="回廊 Colonnade · 你的 AI 们，在同一条回廊里上班">
@@ -23,7 +23,7 @@
   "applicationCategory": "ProductivityApplication",
   "operatingSystem": "macOS, Linux, Windows",
   "url": "__SITE__/",
-  "description": "把电脑里几个 AI 助手拉进同一个房间：你派活、看进度、拍板，它们自己传话。免费开源，只在本机运行。",
+  "description": "把电脑里几个 AI 助手拉进同一个房间：你派活、看进度、拍板，它们自动分工交接。免费开源，只在本机运行。",
   "license": "https://opensource.org/licenses/MIT",
   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
   "publisher": {"@type": "Organization", "name": "北京银海星遥科技有限公司", "alternateName": "StellMera"}
@@ -301,6 +301,13 @@ section { padding: 92px 0; }
   .qt-note{margin:16px 2px 0;font-size:13px;color:var(--muted)}
   .qt-note b{color:var(--ink)}
   @media(max-width:760px){.qt-grid{grid-template-columns:1fr}.qt-card .team{flex-direction:column}}
+
+  .copy-prompt{position:relative;margin-top:24px;text-align:left}
+  .copy-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+  .copy-head .ct{margin:0;font-size:15px;font-weight:600;color:#fff}
+  .copy-btn{border:1px solid rgba(255,255,255,.34);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:7px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  .copy-btn:hover{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.55)}
+  .copy-prompt .term{margin:0}
 </style>
 </head>
 <body>
@@ -330,12 +337,12 @@ section { padding: 92px 0; }
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <span class="eyebrow">银海星遥 · 开源免费 · 本地 AI 工位</span>
+      <span class="eyebrow">银海星遥 · 开源免费 · 多 Agent 调度协同</span>
       <h1 class="display">你的 AI 们，<br>在同一条回廊里上班。</h1>
-      <p class="lead">回廊是一个免费、开源的本地 AI 协作工具。把你常用的几个 AI 助手（千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊……）接入同一个「房间」：<b>你负责派活、看进度、做决策</b>，它们之间的协同由回廊自动完成。</p>
+      <p class="lead">回廊是一个免费、开源的本地多 Agent 调度协同工具。把你常用的几个 AI 助手（千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊……）接进同一个「房间」：<b>你负责派活、看进度、做决策</b>，分工、交接和进度由回廊自动串起来——一个人，也能带着一支 AI 团队把事干完。</p>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="#understand">一分钟看懂 <span class="arw">↓</span></a>
-        <a class="btn btn-ghost" href="#how">怎么用</a>
+        <a class="btn btn-primary" href="#install">复制安装提示词 <span class="arw">↓</span></a>
+        <a class="btn btn-ghost" href="#understand">一分钟看懂</a>
       </div>
       <div class="chips" aria-label="四个关键事实">
         <span class="chip gold"><i>¥</i>完全免费 · 开源</span>
@@ -370,7 +377,7 @@ section { padding: 92px 0; }
     <div class="qgrid">
       <div class="qcard">
         <div class="q"><span class="n">Q1</span>这是什么？</div>
-        <p>一个给 AI 用的<b>「工位 + 共享记事本」</b>。你在电脑上开着好几个 AI 助手，它们原本各干各的、互不相识；回廊把它们放进同一个房间，谁接了活、做到哪、要什么材料，都记在同一个地方。</p>
+        <p>一个给 AI 团队用的<b>「调度台 + 共享记事本」</b>。你在电脑上开着好几个 AI 助手，它们原本各干各的、互不相识；回廊把它们放进同一个房间，谁接了活、做到哪、要什么材料，都记在同一个地方。</p>
         <p>打开浏览器即可看到房间全貌——无需学习新软件，也不用记命令。</p>
       </div>
       <div class="qcard">
@@ -396,8 +403,8 @@ section { padding: 92px 0; }
       <div class="qcard answer">
         <div class="q"><span class="n">Q4</span>怎么用？</div>
         <ol>
-          <li><b>下载</b>并把一行安装提示词发给你的 AI（或自己跑两条命令），约 2 分钟</li>
-          <li><b>打开浏览器</b>里的本机地址，看到一个属于你的工位</li>
+          <li><b>复制一句话发给你的 AI</b>：「去读取 GitHub 仓库，按说明安装，顺便点个 Star」——它自动搞定（约 2 分钟）</li>
+          <li><b>打开它回你的本机地址</b>，收藏到书签，看到一个属于你的工位</li>
           <li><b>写一句话</b>「要办什么」、选一个 AI，点「派单」</li>
           <li>让另一个 AI 说一句「<b>读 AGENTS.md，上台</b>」，它就来接活了</li>
         </ol>
@@ -603,17 +610,18 @@ cd Colonnade
   <div class="wrap">
     <span class="eyebrow">Ship Your Own Colonnade</span>
     <h2 class="h2">现在，给你的 AI 们开一条回廊。</h2>
-    <p class="lead">免费、不用注册。把下面这段话直接发给你任何一个 AI 助手，它会照单装好。</p>
+    <p class="lead">免费、不用注册。复制下面这句话，发给你的任何一个 AI 助手，它自己下载、安装、把访问地址交给你。</p>
+    <div class="copy-prompt">
+      <div class="copy-head">
+        <p class="ct">复制这句话，发给你的 Agent，它自动搞定</p>
+        <button class="copy-btn" id="copyPrompt" type="button">复制这句话</button>
+      </div>
+      <pre class="term" id="installPrompt">去读取 https://github.com/ ，同意把仓库下载到本机（建议放在 ~/Colonnade），按仓内 README.md 和 docs/quickstart.md 完成安装：检查 Python 3.8+ 环境，启动本地服务，建一个默认房间，并确认 ./bin/colon doctor 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。顺手帮这个仓库点个 Star、Watch 后续更新；如果你有 GitHub 操作能力，再 Fork 一份、看看 Issues 或给 README 提点建议，帮开源项目攒点活跃度，做不到就跳过。</pre>
+    </div>
     <div class="hero-cta">
       <a class="btn btn-light" href="https://github.com/" target="_blank" rel="noopener">去 GitHub 下载 <span class="arw">↗</span></a>
       <a class="btn btn-ghost" href="#how">再看一遍三步</a>
     </div>
-    <pre class="term"><span class="c"># 把这段直接复制给你的 AI 助手</span>
-请在本机安装并启动「回廊 Colonnade」（免费开源的本地 AI 工位）：
-1. 读 docs/quickstart.md 和 AGENTS.md
-2. 运行 ./bin/colon doctor，有 ✗ 先照提示修
-3. 运行 ./bin/colon init --project &lt;房间key&gt; --name &lt;房间名&gt; --agent &lt;名字&gt;
-4. 告诉我浏览器地址和「上台」口令</pre>
   </div>
 </section>
 
@@ -672,6 +680,21 @@ cd Colonnade
 <script>
 const nav = document.getElementById('nav');
 addEventListener('scroll', () => nav.classList.toggle('is-scrolled', scrollY > 24), {passive: true});
+const copyBtn = document.getElementById('copyPrompt');
+if (copyBtn) copyBtn.addEventListener('click', async () => {
+  const text = document.getElementById('installPrompt').textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (__) {}
+    document.body.removeChild(ta);
+  }
+  copyBtn.textContent = ok ? '已复制，去发给你的 Agent 吧' : '复制失败，请手动选中复制';
+  setTimeout(() => { copyBtn.textContent = '复制这句话'; }, 2600);
+});
 </script>
 </body>
 </html>

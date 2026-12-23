@@ -202,7 +202,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.pending(q.get("agent") or "", q.get("project") or "default",
                                                limit=int(q.get("limit", 50))))
             if u.path == "/api/message":
-                return self._json(core.read(int(q.get("id", 0))))
+                return self._json(core.read(int(q.get("id", 0)), project=q.get("project") or "default",
+                                            agent=q.get("agent") or None))
             if u.path == "/api/messages":
                 proj = q.get("project") or "default"
                 items = core.messages(limit=int(q.get("limit", 50)), since=int(q.get("since", 0)),
@@ -248,9 +249,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.ack(b.get("agent") or "", b.get("upto"), b.get("project") or "default",
                                            proof=b.get("proof"), force=bool(b.get("force"))))
             if u.path == "/api/claim":
-                return self._json(core.claim(b.get("agent") or "", int(b.get("id", 0))))
+                return self._json(core.claim(b.get("agent") or "", int(b.get("id", 0)),
+                                                project=b.get("project") or "default"))
             if u.path == "/api/resolve":
-                return self._json(core.resolve(int(b.get("id", 0))))
+                return self._json(core.resolve(int(b.get("id", 0)), agent=b.get("agent") or None,
+                                                  project=b.get("project") or "default"))
             if u.path == "/api/seen":
                 return self._json(core.mark_seen(b.get("agent") or core.RESERVED_HUMAN,
                                                  b.get("project") or "default", b.get("upto")))

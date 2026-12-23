@@ -503,7 +503,11 @@ def cmd_poll(args):
 
 
 def cmd_read(args):
-    d = _http("GET", "/api/message?id=%d" % args.id)
+    qs = {"id": args.id, "project": _project(args)}
+    who = _identity(args, required=False)
+    if who:
+        qs["agent"] = who
+    d = _http("GET", "/api/message?" + urllib.parse.urlencode(qs))
     _die_if_error(d)
     print("#%d [%s] %s → %s (%s)%s" % (d["id"], d["ts"], d["sender"], " ".join(d["to"]), d["kind"],
                                       (" 线程：" + d["thread"]) if d.get("thread") else ""))
@@ -553,13 +557,14 @@ def cmd_ack(args):
 
 def cmd_claim(args):
     who = _identity(args)
-    r = _http("POST", "/api/claim", {"agent": who, "id": args.id})
+    r = _http("POST", "/api/claim", {"agent": who, "id": args.id, "project": _project(args)})
     _die_if_error(r)
     print("已接单 #%d（%s）" % (r["id"], who))
 
 
 def cmd_resolve(args):
-    r = _http("POST", "/api/resolve", {"id": args.id})
+    who = _identity(args, required=False)
+    r = _http("POST", "/api/resolve", {"id": args.id, "project": _project(args), "agent": who})
     _die_if_error(r)
     print("已标记答复 #%d" % r["id"])
 
