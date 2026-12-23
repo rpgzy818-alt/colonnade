@@ -271,6 +271,13 @@ class ColonnadeTest(unittest.TestCase):
         with self.assertRaises(core.RuleError) as cm:
             core.send("@alice", "@bob", "hi", project="p3")
         self.assertEqual(cm.exception.code, "not_member")
+        # 非本房间成员也不能主动发言 / 发机面信号
+        with self.assertRaises(core.RuleError) as cm:
+            core.send("@bob", "@alice", "hi", project="p3")
+        self.assertEqual(cm.exception.code, "not_member")
+        with self.assertRaises(core.RuleError) as cm:
+            core.wire_post("@bob", "@alice", "线程", "sync", project="p3")
+        self.assertEqual(cm.exception.code, "not_member")
         # @all 仍可用
         core.send("@alice", "@all", "给大家", project="p3")
         # 改身份 / 移出

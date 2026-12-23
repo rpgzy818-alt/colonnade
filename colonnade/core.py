@@ -451,6 +451,9 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
     try:
         check_agent(conn, sender, "sender")
         pid = _pid(conn, project)
+        if sender != RESERVED_HUMAN and not _is_member(conn, pid, sender):
+            raise RuleError("not_member", "%s 还没加入房间「%s」，不能发言" % (sender, project),
+                            "先加入房间：colon join %s --project %s" % (sender, project))
         to = _check_to(conn, to, pid)
         if needs_reply is None:
             needs_reply = 1 if kind == "ask" else 0
@@ -811,6 +814,9 @@ def wire_post(sender, to, thread, op, ref=None, digest=None, note="", payload=No
     try:
         check_agent(conn, sender, "sender")
         pid = _pid(conn, project)
+        if sender != RESERVED_HUMAN and not _is_member(conn, pid, sender):
+            raise RuleError("not_member", "%s 还没加入房间「%s」，不能发言" % (sender, project),
+                            "先加入房间：colon join %s --project %s" % (sender, project))
         to = _check_to(conn, to, pid)
         cur = conn.execute(
             "INSERT INTO wire(ts, project_id, sender, to_json, thread, op, ref, digest, note, payload) "
