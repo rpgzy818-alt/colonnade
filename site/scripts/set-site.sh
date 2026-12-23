@@ -69,8 +69,11 @@ done
 
 if [ -n "$GITHUB" ]; then
   for f in index.html 404.html; do
-    [ -f "$f" ] && "${SEDI[@]}" "s|https://github.com/|${GITHUB}/|g" "$f" || true
-    [ -f "$f" ] && "${SEDI[@]}" "s|https://github.com/\"|${GITHUB}\"|g" "$f" || true
+    [ -f "$f" ] || continue
+    # 只替换裸占位（后面紧跟引号/空格/中文逗号），避免把已是完整仓库地址的链接再次拼接
+    "${SEDI[@]}" "s|https://github.com/\"|${GITHUB}\"|g" "$f"
+    "${SEDI[@]}" "s|https://github.com/ |${GITHUB} |g" "$f"
+    "${SEDI[@]}" "s|https://github.com/，|${GITHUB}，|g" "$f"
   done
   echo "替换 GitHub 占位 → ${GITHUB}"
 else
