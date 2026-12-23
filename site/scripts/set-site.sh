@@ -41,6 +41,8 @@ if [ -n "$GITHUB" ]; then
   esac
   GITHUB="${GITHUB%/}"
 fi
+REPO="${GITHUB#https://github.com/}"
+REPO="${REPO#http://github.com/}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -74,6 +76,7 @@ if [ -n "$GITHUB" ]; then
     "${SEDI[@]}" "s|https://github.com/\"|${GITHUB}\"|g" "$f"
     "${SEDI[@]}" "s|https://github.com/ |${GITHUB} |g" "$f"
     "${SEDI[@]}" "s|https://github.com/，|${GITHUB}，|g" "$f"
+    "${SEDI[@]}" "s|__REPO__|${REPO}|g" "$f"
   done
   echo "替换 GitHub 占位 → ${GITHUB}"
 else
@@ -81,7 +84,7 @@ else
 fi
 
 echo "---- 校验残留占位 ----"
-if grep -rn "__SITE__\|__SIGNIN__" --include="*.html" --include="*.xml" --include="*.txt" . --exclude-dir=scripts; then
+if grep -rn "__SITE__\|__SIGNIN__\|__REPO__" --include="*.html" --include="*.xml" --include="*.txt" . --exclude-dir=scripts; then
   echo "!! 仍有残留，请检查上面的文件" >&2
   exit 1
 fi
