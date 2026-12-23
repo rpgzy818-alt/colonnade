@@ -491,6 +491,57 @@ section { padding: 92px 0; }
   .qt-note{margin:16px 2px 0;font-size:13px;color:var(--muted)}
   .qt-note b{color:var(--ink)}
   @media(max-width:760px){.qt-grid{grid-template-columns:1fr}.qt-card .team{flex-direction:column}}
+
+/* ---------- 定制联系 CTA / 右侧联系浮窗 ---------- */
+.custom-cta { display: flex; align-items: center; justify-content: space-between; gap: 20px 28px; flex-wrap: wrap; margin-top: 18px; padding: 20px 22px; background: linear-gradient(120deg, #F1F8F6, #fff 62%); border: 1px solid #BFDCD4; border-radius: var(--radius); box-shadow: var(--shadow-1); }
+.custom-cta .cc-copy { display: flex; flex-direction: column; gap: 4px; min-width: 260px; flex: 1 1 420px; }
+.custom-cta .cc-tag { align-self: flex-start; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; color: var(--accent-2); background: var(--accent-soft); border-radius: 6px; padding: 2px 7px; }
+.custom-cta b { font-size: 16px; color: var(--ink); letter-spacing: -.01em; }
+.custom-cta .cc-copy > span:last-child { font-size: 13px; color: var(--muted); line-height: 1.65; }
+.custom-cta .cc-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.custom-cta .btn { height: 40px; padding: 0 17px; font-size: 13px; }
+
+.contact-fab { position: fixed; top: 50%; right: 0; transform: translateY(-50%); z-index: 90; }
+.cf-tab { display: flex; flex-direction: column; align-items: center; gap: 9px; width: 44px; padding: 16px 0 18px; background: #fff; border: 1px solid var(--line-strong); border-right: 0; border-radius: 12px 0 0 12px; box-shadow: -4px 4px 16px rgba(16,26,24,.08); cursor: pointer; transition: background .18s ease, border-color .18s ease; }
+.cf-tab:hover { background: var(--surface); }
+.cf-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cf-tab-text { writing-mode: vertical-rl; font-size: 12px; letter-spacing: .16em; color: var(--ink); }
+.contact-fab.is-open .cf-tab { background: var(--ink); border-color: var(--ink); }
+.contact-fab.is-open .cf-tab-text { color: #fff; }
+.contact-fab.is-open .cf-tab-dot { background: #16C0A3; }
+.cf-panel { position: absolute; top: 50%; right: 58px; width: 340px; padding: 20px 20px 16px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 48px rgba(17,22,26,.16); opacity: 0; transform: translate(14px, -50%); pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+.contact-fab.is-open .cf-panel { opacity: 1; transform: translate(0, -50%); pointer-events: auto; }
+.cf-head { display: flex; align-items: center; justify-content: space-between; }
+.cf-head strong { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.cf-close { border: 0; background: none; padding: 2px 4px; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
+.cf-close:hover { color: var(--ink); }
+.cf-sub { margin: 6px 0 2px; font-size: 12px; line-height: 1.65; color: var(--muted); }
+.cf-item { display: grid; grid-template-columns: 112px 1fr; gap: 15px; align-items: center; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.cf-qr { width: 112px; height: 112px; padding: 7px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.cf-qr img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 5px; }
+.cf-tag { display: inline-block; padding: 2px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-2); font-family: var(--mono); font-size: 9.5px; letter-spacing: .05em; }
+.cf-info h4 { margin: 7px 0 4px; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.cf-info p { margin: 0; font-size: 11.5px; line-height: 1.65; color: var(--muted); }
+.cf-hint { display: inline-block; margin-top: 6px; font-size: 11px; color: var(--accent); }
+.cf-foot { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.7; color: var(--faint); }
+.cf-foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.cf-foot a:hover { color: var(--accent-2); }
+
+@media (max-width: 820px) {
+  .contact-fab { top: auto; bottom: 18px; right: 12px; transform: none; }
+  .cf-tab { width: 46px; height: 46px; padding: 0; justify-content: center; gap: 4px; border: 1px solid var(--line-strong); border-radius: 50%; box-shadow: 0 6px 18px rgba(16,26,24,.14); }
+  .cf-tab-text { writing-mode: horizontal-tb; width: 38px; font-size: 10px; line-height: 13px; letter-spacing: 0; text-align: center; }
+  .cf-tab-dot { display: none; }
+  .cf-panel { top: auto; bottom: 64px; right: 0; width: calc(100vw - 28px); max-width: 344px; max-height: 68vh; overflow-y: auto; transform: translateY(12px); }
+  .contact-fab.is-open .cf-panel { transform: translateY(0); }
+  .cf-item { grid-template-columns: 96px 1fr; gap: 12px; }
+  .cf-qr { width: 96px; height: 96px; }
+}
+@media (max-width: 560px) {
+  .custom-cta { padding: 16px; }
+  .custom-cta .cc-acts { width: 100%; }
+  .custom-cta .cc-acts .btn { flex: 1 1 auto; }
+}
 </style>
 </head>
 <body>
@@ -792,6 +843,18 @@ cd Colonnade
       </div>
     </div>
     <p class="lead" style="margin:22px auto 4px;max-width:58em">也面向正在落地 <b>高阶 AI 应用</b>、需要 <b>团队 AI 解决方案定制</b> 的团队：从多 Agent 协作流程设计、AI 工作流编排，到本地私有化部署与团队上手培训，可结合业务场景一起定制，也欢迎基于 MIT 源码二次开发。</p>
+    <div class="custom-cta" id="custom">
+      <div class="cc-copy">
+        <span class="cc-tag">可选定制服务</span>
+        <b>有高阶 AI 应用或团队 AI 解决方案定制需求？</b>
+        <span>微信扫码联系，备注「回廊」；也可以到 GitHub Issues 留言，或访问银海星遥官网。免费开源不变，定制是可选项。</span>
+      </div>
+      <div class="cc-acts">
+        <button class="btn btn-primary" type="button" data-contact-open>联系我们</button>
+        <a class="btn btn-ghost" href="https://github.com/rpgzy818-alt/colonnade/issues" target="_blank" rel="noopener">GitHub Issues ↗</a>
+        <a class="btn btn-ghost" href="https://stellmera.com/" target="_blank" rel="noopener">stellmera.com ↗</a>
+      </div>
+    </div>
     <div class="know" id="agents">
       <div><i>兼容</i><span><b>桌面端 Agent 都能接</b>：豆包工作、Codex、GPT 桌面、Hermes 桌面、Claude Code、Cursor、Trae、千问办公、WorkBuddy、百度搭子、小浣熊等，只要能在你电脑上读文件、跑命令，就能上台；支持 MCP 的客户端还能免配置接入。</span></div>
       <div><i>说明</i><span><b>开工由你喊一声「上台」</b>：AI 收到消息后，等你一句话就开始干活；支持自动触发的客户端也可以直接开跑。它是工位，方向盘在你手里。</span></div>
@@ -876,10 +939,31 @@ cd Colonnade
     </div>
     <div class="footer-bottom">
       <span>© 2026 北京银海星遥科技有限公司</span>
-      <span class="links"><a href="llms.txt" title="给 AI 助手与搜索引擎的站点摘要">llms.txt</a><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026092811号-1</a><span>MIT License</span></span>
+      <span class="links"><a href="#custom" data-contact-open>联系我们</a><a href="llms.txt" title="给 AI 助手与搜索引擎的站点摘要">llms.txt</a><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026092811号-1</a><span>MIT License</span></span>
     </div>
   </div>
 </footer>
+
+<div class="contact-fab" id="contactFab">
+  <button class="cf-tab" type="button" id="contactTab" aria-expanded="false" aria-controls="contactPanel" aria-label="联系我们">
+    <span class="cf-tab-dot" aria-hidden="true"></span>
+    <span class="cf-tab-text">联系我们</span>
+  </button>
+  <div class="cf-panel" id="contactPanel" aria-hidden="true" aria-label="联系我们">
+    <div class="cf-head"><strong>联系我们</strong><button class="cf-close" type="button" id="contactClose" aria-label="关闭联系面板">×</button></div>
+    <p class="cf-sub">有高阶 AI 应用或团队定制需求？<br>扫码加微信，备注『回廊』。</p>
+    <div class="cf-item">
+      <div class="cf-qr"><img src="assets/contact-qr.png" alt="回廊定制合作微信二维码" width="112" height="112" loading="lazy"></div>
+      <div class="cf-info">
+        <span class="cf-tag">可选定制服务</span>
+        <h4>高阶 AI 应用 · 团队 AI 解决方案定制</h4>
+        <p>多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与团队上手培训。免费开源不变，定制是可选项。</p>
+        <span class="cf-hint">微信扫码添加 · 备注「回廊」</span>
+      </div>
+    </div>
+    <p class="cf-foot">其他通道：<a href="https://github.com/rpgzy818-alt/colonnade/issues" target="_blank" rel="noopener">GitHub Issues</a> · <a href="https://stellmera.com/" target="_blank" rel="noopener">stellmera.com</a><br>客服不会向你索要验证码或密码。</p>
+  </div>
+</div>
 
 <script>
 const nav = document.getElementById('nav');
@@ -916,6 +1000,35 @@ if (copyFallbackClose) copyFallbackClose.addEventListener('click', () => {
   const mask = document.getElementById('copyFallbackMask');
   if (mask) mask.style.display = 'none';
 });
+
+/* 联系我们：右侧浮窗 / 手机圆钮 / 页脚与定制 CTA 共用同一面板 */
+(() => {
+  const fab = document.getElementById('contactFab');
+  const tab = document.getElementById('contactTab');
+  const panel = document.getElementById('contactPanel');
+  const closeBtn = document.getElementById('contactClose');
+  if (!fab || !tab || !panel) return;
+  const setOpen = (open) => {
+    fab.classList.toggle('is-open', open);
+    tab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+  };
+  tab.addEventListener('click', () => setOpen(!fab.classList.contains('is-open')));
+  if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+  document.addEventListener('click', (e) => {
+    if (fab.classList.contains('is-open') && !fab.contains(e.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && fab.classList.contains('is-open')) setOpen(false);
+  });
+  document.querySelectorAll('[data-contact-open]').forEach(el => el.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen(true);
+    tab.focus();
+    panel.scrollIntoView({block: 'nearest'});
+  }));
+})();
 </script>
 </body>
 </html>
