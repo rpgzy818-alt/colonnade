@@ -230,6 +230,8 @@
   .task-drag:hover{color:var(--accent-2)}
   .t-num{font-family:var(--mono);font-size:11px;color:var(--accent-2);background:var(--accent-soft);border:1px solid transparent;border-radius:6px;padding:1px 6px;cursor:copy;white-space:nowrap;font-weight:600}
   .t-num:hover{border-color:var(--accent)}
+  .m-num{font-family:var(--mono);font-size:10.5px;color:var(--muted);background:var(--surface);border:1px solid transparent;border-radius:5px;padding:0 5px;cursor:copy;white-space:nowrap;font-weight:500;line-height:1.55}
+  .m-num:hover{border-color:var(--line-strong);color:var(--ink)}
   .t-prio{font-family:var(--mono);font-size:10.5px;font-weight:700;border-radius:6px;padding:1px 6px;border:1px solid transparent;cursor:pointer;white-space:nowrap;line-height:1.55}
   .t-prio.prio-P0{background:var(--danger-soft);color:var(--danger)}
   .t-prio.prio-P1{background:var(--sand-soft);color:var(--sand-ink)}
@@ -351,6 +353,19 @@
   .modal .mh .mx{margin-left:auto;border:0;background:transparent;font-size:20px;color:var(--faint);line-height:1}
   .modal .mb{padding:14px 20px 6px}
   .modal .mf{padding:10px 20px 18px;display:flex;gap:8px;justify-content:flex-end}
+  .contact-modal .cm-lead{margin:0 0 12px;font-size:13px;line-height:1.7;color:var(--ink-2)}
+  .cm-row{display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:center;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+  .cm-qr{width:128px;height:128px;padding:7px;background:#fff;border:1px solid var(--line);border-radius:10px}
+  .cm-qr img{display:block;width:100%;height:100%;object-fit:contain;border-radius:4px}
+  .cm-info{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .cm-tag{align-self:flex-start;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:var(--accent-2);background:var(--accent-soft);border-radius:4px;padding:1px 6px}
+  .cm-info b{font-size:14px;color:var(--ink);line-height:1.5}
+  .cm-info span{font-size:12px;line-height:1.65;color:var(--muted)}
+  .cm-info .cm-hint{color:var(--accent);font-weight:600}
+  .cm-other{margin:12px 0 0;font-size:11.5px;line-height:1.7;color:var(--faint)}
+  .cm-other a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+  .cm-other a:hover{color:var(--accent-2)}
+  @media(max-width:520px){.cm-row{grid-template-columns:104px 1fr;gap:12px;padding:12px}.cm-qr{width:104px;height:104px}}
   .field{margin-bottom:12px}
   .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:500}
   .field input[type=text],.field textarea,.field select{width:100%}
@@ -483,7 +498,7 @@
         <div class="qbar good"><span>多人协同</span><div class="tr"><i style="width:32%"></i><i style="width:32%"></i><i style="width:32%"></i></div></div>
         <div class="q-hand">额度告急时，Agent 可用 <code>handoff</code> 交接任务。</div>
       </div>
-      <div class="aside-copy">© 2026 北京银海星遥科技有限公司<br><a href="https://colonnade.stellmera.com" target="_blank" rel="noopener">colonnade.stellmera.com</a> · 回廊 Colonnade</div>
+      <div class="aside-copy">© 2026 北京银海星遥科技有限公司<br><a href="https://colonnade.stellmera.com" target="_blank" rel="noopener">colonnade.stellmera.com</a> · 回廊 Colonnade<br><a href="#" data-open-contact>联系我们 · 定制合作</a></div>
     </div>
   </aside>
 
@@ -885,7 +900,8 @@ function msgHtml(m, withThread, opts){
   const th = (withThread && m.thread) ? `<span class="tag" title="所属事项">${esc(m.thread)}</span>` : '';
   const askState = (m.kind === 'ask' && m.needs_reply) ? `<span class="askstate ${m.state === 'open' ? '' : 'ok'}">${m.state === 'open' ? '待回复' : '已回复'}</span>` : '';
   const imgs = refsHtml(m.refs);
-  const meta = `<div class="mmeta">${kindTag}${th}${askState}${to}${opts.reply ? `<button class="mreply" data-rmsg="${m.id || ''}" title="在原线程下回复">↩ 回复</button>` : ''}</div>`;
+  const mid = (m.id !== undefined && m.id !== null && m.id !== '') ? `<span class="m-num" data-copy-msg="${esc(String(m.id))}" title="点击复制会话游标 #${esc(String(m.id))}">#${esc(String(m.id))}</span>` : '';
+  const meta = `<div class="mmeta">${mid}${kindTag}${th}${askState}${to}${opts.reply ? `<button class="mreply" data-rmsg="${m.id || ''}" title="在原线程下回复">↩ 回复</button>` : ''}</div>`;
   const rbox = (opts.reply && state.replyMsgId === m.id) ? `<div class="rmbox">
       <textarea data-rdraft="${m.id}" placeholder="回复 ${esc(who)}…（不 @ 任何人时作为公共信息；Enter 发送，Shift+Enter 换行）">${esc(state.msgDrafts[m.id] || '')}</textarea>
       <button class="btn primary" data-sendreply="${m.id}">发送</button></div>` : '';
@@ -919,7 +935,7 @@ function taskHtml(t){
   const open = state.expanded.has(t.thread);
   const msgs = (t.messages || []).slice().reverse().map(m => msgHtml(m, false)).join('');
   const wires = (t.wires || []).slice().reverse().map(w => `<div class="wline">
-      <span>#${w.id} ${esc(fmtTime(w.ts))}</span><span>${esc(w.sender)} → ${esc((w.to || []).join(' '))}</span>
+      <span><span class="m-num" data-copy-msg="${esc(String(w.id))}" title="点击复制协作信号游标 #${esc(String(w.id))}">#${esc(String(w.id))}</span> ${esc(fmtTime(w.ts))}</span><span>${esc(w.sender)} → ${esc((w.to || []).join(' '))}</span>
       <span class="op ${esc(w.op)}">${esc(w.op)}</span>
       ${w.ref ? `<span class="ref">${esc(w.ref)}</span>` : ''}
       ${w.digest ? `<span class="sha">sha=${esc(w.digest)}</span>` : ''}
@@ -1186,6 +1202,23 @@ async function sendMessage(){
 /* ---------- 弹窗 ---------- */
 function openModal(html){ $('#modal').innerHTML = html; $('#modalMask').classList.add('show'); }
 function closeModal(){ $('#modalMask').classList.remove('show'); $('#modal').innerHTML = ''; }
+function openContactModal(){
+  openModal(`<div class="mh"><h3>联系我们</h3><button class="mx" onclick="closeModal()" aria-label="关闭">×</button></div>
+    <div class="mb contact-modal">
+      <p class="cm-lead">有高阶 AI 应用或团队 AI 解决方案定制需求？微信扫码联系，备注「回廊」。</p>
+      <div class="cm-row">
+        <div class="cm-qr"><img src="/assets/contact-qr.png" alt="回廊定制合作微信二维码"></div>
+        <div class="cm-info">
+          <span class="cm-tag">可选定制服务</span>
+          <b>高阶 AI 应用 · 团队 AI 解决方案定制</b>
+          <span>多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与团队上手培训。免费开源不变，定制是可选项。</span>
+          <span class="cm-hint">微信扫码添加 · 备注「回廊」</span>
+        </div>
+      </div>
+      <p class="cm-other">其他通道：<a href="https://github.com/rpgzy818-alt/colonnade/issues" target="_blank" rel="noopener">GitHub Issues ↗</a> · <a href="https://stellmera.com/" target="_blank" rel="noopener">stellmera.com ↗</a></p>
+    </div>
+    <div class="mf"><button class="btn ghost" onclick="closeModal()">关闭</button></div>`);
+}
 $('#modalMask').onclick = e => { if (e.target === $('#modalMask')) closeModal(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeMention(); closePrioPop(); } });
 
@@ -1320,6 +1353,20 @@ document.addEventListener('click', async e => {
     const v = '$' + cp.dataset.copyTask;
     const ok = await copyText(v);
     toast(ok ? '已复制任务号 ' + v : '复制失败，请手动复制 ' + v);
+    return;
+  }
+  const cm = e.target.closest('[data-copy-msg]');
+  if (cm) {
+    e.preventDefault();
+    const v = '#' + cm.dataset.copyMsg;
+    const ok = await copyText(v);
+    toast(ok ? '已复制会话游标 ' + v : '复制失败，请手动复制 ' + v);
+    return;
+  }
+  const oct = e.target.closest('[data-open-contact]');
+  if (oct) {
+    e.preventDefault();
+    openContactModal();
     return;
   }
   const pb = e.target.closest('[data-prio-task]');
