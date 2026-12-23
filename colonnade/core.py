@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sqlite3
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -91,7 +92,9 @@ CREATE TABLE IF NOT EXISTS projects (
   key     TEXT UNIQUE NOT NULL,
   name    TEXT NOT NULL,
   root    TEXT,
-  created TEXT NOT NULL
+  created TEXT NOT NULL,
+  archived_at TEXT,
+  archived_by TEXT
 );
 CREATE TABLE IF NOT EXISTS agents (
   name      TEXT PRIMARY KEY,
@@ -206,6 +209,10 @@ def _migrate(conn):
         conn.execute("ALTER TABLE projects ADD COLUMN watcher INTEGER NOT NULL DEFAULT 0")
     if "about" not in cols:
         conn.execute("ALTER TABLE projects ADD COLUMN about TEXT")
+    if "archived_at" not in cols:
+        conn.execute("ALTER TABLE projects ADD COLUMN archived_at TEXT")
+    if "archived_by" not in cols:
+        conn.execute("ALTER TABLE projects ADD COLUMN archived_by TEXT")
 
 
 def init_db():
@@ -299,6 +306,162 @@ def _pid(conn, project):
     return row["id"]
 
 
+# ---------------------------------------------------------------- 房间归档 / 恢复 / 删除 / 导出
+
+def _active_or_raise(conn, pid):
+    """房间已归档（关闭）时，Agent 一律停读停写；人恢复后再继续。"""
+    r = conn.execute("SELECT key, archived_at FROM projects WHERE id=?", (pid,)).fetchone()
+    if r and r["archived_at"]:
+        raise RuleError("room_archived", "房间「%s」已关闭（归档），Agent 停止读写" % r["key"],
+                        "由房主在回廊恢复房间后再继续；历史内容可在归档区只读查看/导出")
+
+
+def archive_project(key, actor=None):
+    """关闭（归档）房间：Agent 停读停写、watcher 关、游标冻结；可恢复。大厅不可归档。"""
+    conn = connect()
+    try:
+        if key == "default":
+            raise RuleError("can_not_archive", "大厅（default）不能关闭归档")
+        row = conn.execute("SELECT * FROM projects WHERE key=?", (key,)).fetchone()
+        if not row:
+            raise RuleError("no_project", "项目不存在：%s" % key)
+        if row["archived_at"]:
+            return {"ok": True, "key": key, "archived": True, "already": True,
+                    "archived_at": row["archived_at"], "archived_by": row["archived_by"]}
+        ts, who = now_str(), (actor or RESERVED_HUMAN)
+        conn.execute("UPDATE projects SET archived_at=?, archived_by=?, watcher=0 WHERE id=?",
+                     (ts, who, row["id"]))
+        conn.commit()
+        return {"ok": True, "key": key, "archived": True, "already": False,
+                "archived_at": ts, "archived_by": who}
+    finally:
+        conn.close()
+
+
+def restore_project(key, actor=None):
+    """恢复（重新放出）已归档房间；游标与历史保持原样。"""
+    conn = connect()
+    try:
+        row = conn.execute("SELECT * FROM projects WHERE key=?", (key,)).fetchone()
+        if not row:
+            raise RuleError("no_project", "项目不存在：%s" % key)
+        if not row["archived_at"]:
+            return {"ok": True, "key": key, "archived": False, "already": True}
+        conn.execute("UPDATE projects SET archived_at=NULL, archived_by=NULL WHERE id=?", (row["id"],))
+        conn.commit()
+        return {"ok": True, "key": key, "archived": False, "already": False}
+    finally:
+        conn.close()
+
+
+def delete_project(key, confirm=False):
+    """永久删除已归档房间（不可逆）：级联清掉该房间全部数据；大厅不可删。"""
+    conn = connect()
+    try:
+        if key == "default":
+            raise RuleError("can_not_delete", "大厅（default）不能删除")
+        row = conn.execute("SELECT * FROM projects WHERE key=?", (key,)).fetchone()
+        if not row:
+            raise RuleError("no_project", "项目不存在：%s" % key)
+        if not row["archived_at"]:
+            raise RuleError("not_archived", "房间「%s」还在使用中，先关闭（归档）才能永久删除" % key,
+                            "先 colon project archive %s，归档区里再删" % key)
+        if confirm is not True:
+            raise RuleError("need_confirm", "永久删除不可逆：会清空该房间全部消息、任务、成员与游标",
+                            "确认后传 confirm=true（CLI 加 --yes）")
+        pid = row["id"]
+        counts = {}
+        for tbl in ("messages", "cursors", "wire", "wire_cursors", "room_members",
+                    "task_closed", "task_meta", "task_meta_audit"):
+            try:
+                c = conn.execute("DELETE FROM %s WHERE project_id=?" % tbl, (pid,))
+                counts[tbl] = c.rowcount
+            except sqlite3.OperationalError:
+                counts[tbl] = 0
+        conn.execute("DELETE FROM projects WHERE id=?", (pid,))
+        conn.commit()
+        return {"ok": True, "key": key, "deleted": True, "counts": counts}
+    finally:
+        conn.close()
+
+
+def export_room_md(key):
+    """把房间全部文字记录导出为 Markdown（按任务分组时间线）。不导出图片与附件文件。"""
+    conn = connect()
+    try:
+        row = conn.execute("SELECT * FROM projects WHERE key=?", (key,)).fetchone()
+        if not row:
+            raise RuleError("no_project", "项目不存在：%s" % key)
+        pid = row["id"]
+        proj = dict(row)
+        msgs = [_row_to_dict(r, full=True) for r in conn.execute(
+            "SELECT * FROM messages WHERE project_id=? ORDER BY id ASC", (pid,)).fetchall()]
+        wires = [_wire_row(r) for r in conn.execute(
+            "SELECT * FROM wire WHERE project_id=? ORDER BY id ASC", (pid,)).fetchall()]
+    finally:
+        conn.close()
+    d = tasks(key)
+    task_by_thread = {t["thread"]: t for t in d["tasks"]}
+    lines = ["# 回廊 Colonnade · 房间会话记录导出", ""]
+    lines.append("- 房间：%s（%s）" % (proj.get("name") or key, key))
+    lines.append("- 导出时间：%s" % now_str())
+    lines.append("- 房间状态：%s" % ("已关闭（归档）" if proj.get("archived_at") else "使用中"))
+    lines.append("- 内容范围：仅文字记录（消息与协作信号）；**不导出图片与附件文件**，相关位置仅保留路径指针。")
+    lines.append("")
+    lines.append("## 一、任务一览")
+    lines.append("")
+    lines.append("| 任务号 | 优先级 | 状态 | 标题 | 负责人 |")
+    lines.append("|---|---|---|---|---|")
+    for t in d["tasks"]:
+        lines.append("| $%s | %s | %s | %s | %s |" % (
+            t.get("task_id") or "-", t.get("priority") or "P2", t.get("status_label") or t.get("status"),
+            (t.get("title") or "").replace("|", "\\|"), t.get("owner") or "—"))
+    if not d["tasks"]:
+        lines.append("| — | — | — | （暂无任务） | — |")
+    lines.append("")
+    lines.append("## 二、消息与协作信号时间线")
+    lines.append("")
+    by_thread = {}
+    for m in msgs:
+        by_thread.setdefault(m.get("thread") or "", {"msgs": [], "wires": []})["msgs"].append(m)
+    for w in wires:
+        by_thread.setdefault(w.get("thread") or "", {"msgs": [], "wires": []})["wires"].append(w)
+    ordered = [t["thread"] for t in d["tasks"] if t["thread"] in by_thread]
+    for th in by_thread:
+        if th not in ordered:
+            ordered.append(th)
+    for th in ordered:
+        g = by_thread[th]
+        tinfo = task_by_thread.get(th) or {}
+        head = th if th else "（未分任务）"
+        if tinfo.get("task_id"):
+            head = "$%s · %s" % (tinfo["task_id"], head)
+        lines.append("### %s" % head)
+        lines.append("")
+        items = [("m", m.get("ts") or "", m.get("id") or 0, m) for m in g["msgs"]] + \
+                [("w", w.get("ts") or "", 0, w) for w in g["wires"]]
+        items.sort(key=lambda x: (x[1], 0 if x[0] == "m" else 1, x[2]))
+        for kind, _ts, _id, it in items:
+            if kind == "m":
+                to = " ".join(it.get("to") or []) or "（公共信息）"
+                lines.append("- **#%s** %s · %s → %s（%s）" % (
+                    it.get("id"), it.get("ts"), it.get("sender"), to, it.get("kind")))
+                for ln in (it.get("body") or "").splitlines() or [""]:
+                    lines.append("  > %s" % ln)
+            else:
+                extra = " · ".join(x for x in [("ref=%s" % it.get("ref")) if it.get("ref") else "",
+                                               ("note=%s" % it.get("note")) if it.get("note") else ""] if x)
+                lines.append("- *[协作信号 #%s]* %s · %s → %s · **%s**%s" % (
+                    it.get("id"), it.get("ts"), it.get("sender"), " ".join(it.get("to") or []),
+                    it.get("op"), (" · " + extra) if extra else ""))
+        lines.append("")
+    return {"ok": True, "key": key, "room": proj.get("name") or key,
+            "filename": "%s-会话记录-%s.md" % (key, time.strftime("%Y%m%d-%H%M")),
+            "markdown": "\n".join(lines).rstrip() + "\n",
+            "messages": len(msgs), "wires": len(wires),
+            "note": "仅文字记录，不含图片与附件文件"}
+
+
 # ---------------------------------------------------------------- 成员
 
 def join(name, kind="agent", label=None, project=None, role=None):
@@ -319,6 +482,7 @@ def join(name, kind="agent", label=None, project=None, role=None):
         )
         if project:
             pid = _pid(conn, project)
+            _active_or_raise(conn, pid)
             conn.execute(
                 "INSERT INTO room_members(project_id, agent, role, joined) VALUES(?,?,?,?) "
                 "ON CONFLICT(project_id, agent) DO UPDATE SET role=COALESCE(excluded.role, room_members.role)",
@@ -491,6 +655,7 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
     try:
         check_agent(conn, sender, "sender")
         pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
         if sender != RESERVED_HUMAN and not _is_member(conn, pid, sender):
             raise RuleError("not_member", "%s 还没加入房间「%s」，不能发言" % (sender, project),
                             "先加入房间：colon join %s --project %s" % (sender, project))
@@ -579,6 +744,7 @@ def peek(agent, project="default"):
     conn = connect()
     try:
         pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
         c = _cursor(conn, agent, pid)
         new = _count(conn, agent, pid, c["seen_seq"])
         pending = _count(conn, agent, pid, c["done_seq"])
@@ -594,6 +760,7 @@ def poll(agent, project="default", limit=20, mode="index", budget=None):
     try:
         check_agent(conn, agent)
         pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
         c = _cursor(conn, agent, pid)
         last = c["seen_seq"]
         sql, pat = _addressed_sql(agent)
@@ -663,6 +830,8 @@ def read(msg_id, project=None, agent=None):
         if not row:
             raise RuleError("not_found", "消息不存在：#%s" % msg_id)
         _check_room_access(conn, row, project, agent, "读取")
+        if agent and agent != RESERVED_HUMAN:
+            _active_or_raise(conn, row["project_id"])
         return _row_to_dict(row, full=True)
     finally:
         conn.close()
@@ -673,6 +842,7 @@ def pending(agent, project="default", limit=50):
     conn = connect()
     try:
         pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
         c = _cursor(conn, agent, pid)
         sql, pat = _addressed_sql(agent)
         rows = conn.execute(
@@ -718,6 +888,7 @@ def ack(agent, upto=None, project="default", proof=None, force=False):
     try:
         check_agent(conn, agent)
         pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
         c = _cursor(conn, agent, pid)
         last, offered = c["done_seq"], c["last_offered"]
         want = last if upto is None else int(upto)
@@ -758,6 +929,7 @@ def claim(agent, msg_id, project=None):
             raise RuleError("not_found", "消息不存在：#%s" % msg_id)
         check_agent(conn, agent)
         _check_room_access(conn, row, project, agent, "认领")
+        _active_or_raise(conn, row["project_id"])
         conn.execute("UPDATE messages SET claimed_by=?, claimed_at=? WHERE id=?", (agent, now_str(), int(msg_id)))
         conn.commit()
         return {"ok": True, "id": int(msg_id), "claimed_by": agent, "claimed_at": now_str()}
@@ -772,6 +944,7 @@ def resolve(msg_id, agent=None, project=None):
         if not row:
             raise RuleError("not_found", "消息不存在：#%s" % msg_id)
         _check_room_access(conn, row, project, agent, "标记答复")
+        _active_or_raise(conn, row["project_id"])
         conn.execute("UPDATE messages SET state='answered' WHERE id=?", (int(msg_id),))
         conn.commit()
         return {"ok": True, "id": int(msg_id), "state": "answered"}
@@ -857,6 +1030,7 @@ def wire_post(sender, to, thread, op, ref=None, digest=None, note="", payload=No
     try:
         check_agent(conn, sender, "sender")
         pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
         if sender != RESERVED_HUMAN and not _is_member(conn, pid, sender):
             raise RuleError("not_member", "%s 还没加入房间「%s」，不能发言" % (sender, project),
                             "先加入房间：colon join %s --project %s" % (sender, project))
@@ -880,6 +1054,7 @@ def wire_pull(agent, project="default", thread=None, limit=50):
     try:
         check_agent(conn, agent)
         pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
         row = conn.execute("SELECT * FROM wire_cursors WHERE agent=? AND project_id=?", (agent, pid)).fetchone()
         last = row["ack_seq"] if row else 0
         sql, pat = _addressed_sql(agent)
@@ -1361,6 +1536,8 @@ def board():
         out = []
         now = datetime.now()
         for p in projects:
+            if p.get("archived_at"):
+                continue  # 归档房间不计入活动统计 / 通知
             pid = p["id"]
             stat = []
             for a in agents:
@@ -1423,6 +1600,8 @@ def room_info(project="default"):
     d = tasks(p["key"])
     return {"key": p["key"], "name": p["name"], "root": p.get("root"), "about": p.get("about"),
             "watcher": bool(p.get("watcher")), "created": p.get("created"),
+            "archived": bool(p.get("archived_at")), "archived_at": p.get("archived_at"),
+            "archived_by": p.get("archived_by"),
             "members": room_members(p["key"]), "stats": d["stats"], "task_count": len(d["tasks"])}
 
 
@@ -1444,17 +1623,20 @@ def hall():
         rooms.append({
             "key": p["key"], "name": p["name"], "root": p.get("root"), "about": p.get("about"),
             "watcher": bool(p.get("watcher")), "created": p.get("created"),
+            "archived": bool(p.get("archived_at")), "archived_at": p.get("archived_at"),
             "is_hall": p["key"] == "default",
             "members": mcount.get(p["id"], 0),
             "stats": d["stats"], "total": l.get("n", 0), "last_active": l.get("t"),
         })
-    tot = {"rooms": len([r for r in rooms if not r["is_hall"]]), "members": sum(r["members"] for r in rooms),
-           "waiting": sum(r["stats"].get("waiting", 0) for r in rooms),
-           "review": sum(r["stats"].get("review", 0) for r in rooms),
-           "blocked": sum(r["stats"].get("blocked", 0) for r in rooms),
-           "doing": sum(r["stats"].get("doing", 0) for r in rooms),
-           "todo": sum(r["stats"].get("todo", 0) for r in rooms),
-           "done": sum(r["stats"].get("done", 0) for r in rooms)}
+    act = [r for r in rooms if not r["is_hall"] and not r.get("archived")]
+    tot = {"rooms": len(act), "archived_rooms": len([r for r in rooms if r.get("archived")]),
+           "members": sum(r["members"] for r in act),
+           "waiting": sum(r["stats"].get("waiting", 0) for r in act),
+           "review": sum(r["stats"].get("review", 0) for r in act),
+           "blocked": sum(r["stats"].get("blocked", 0) for r in act),
+           "doing": sum(r["stats"].get("doing", 0) for r in act),
+           "todo": sum(r["stats"].get("todo", 0) for r in act),
+           "done": sum(r["stats"].get("done", 0) for r in act)}
     return {"rooms": rooms, "totals": tot, "generated_at": now_str()}
 
 

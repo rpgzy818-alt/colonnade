@@ -241,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.hall())
             if u.path == "/api/room":
                 return self._json(core.room_info(q.get("key") or "default"))
+            if u.path == "/api/room/export":
+                return self._json(core.export_room_md(q.get("key") or q.get("project") or "default"))
             if u.path == "/assets/contact-qr.png":
                 return self._serve_site_asset("contact-qr.png")
             if u.path.startswith("/uploads/"):
@@ -288,6 +290,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.update_project(
                     b.get("key") or "", name=b.get("name"), new_key=b.get("new_key"), root=b.get("root"),
                     about=b.get("about"), watcher=b.get("watcher")))
+            if u.path == "/api/room/archive":
+                return self._json(core.archive_project(
+                    b.get("key") or "", actor=b.get("actor") or core.RESERVED_HUMAN))
+            if u.path == "/api/room/reopen":
+                return self._json(core.restore_project(
+                    b.get("key") or "", actor=b.get("actor") or core.RESERVED_HUMAN))
+            if u.path == "/api/room/delete":
+                return self._json(core.delete_project(
+                    b.get("key") or "", confirm=b.get("confirm") is True))
             if u.path == "/api/member/role":
                 return self._json(core.set_role(b.get("project") or "default", b.get("agent") or "",
                                                 b.get("role") or ""))

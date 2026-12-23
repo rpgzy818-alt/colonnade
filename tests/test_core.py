@@ -462,6 +462,83 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(r["task"]["thread"], "房间二任务")
         self.assertEqual(core.tasks("p1")["tasks"][0]["priority"], "P2")
 
+    # ---------- 房间归档 / 恢复 / 删除 / 导出（$6） ----------
+    def test_room_archive_blocks_agent_and_keeps_human_read(self):
+        r = core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="归档前任务", project="p1")
+        core.wire_post("@alice", "@bob", "归档前任务", "sync", ref="a.md:1", project="p1")
+        res = core.archive_project("p1", actor="@human")
+        self.assertTrue(res["archived"])
+        actions = [
+            lambda: core.poll("@bob", "p1"),
+            lambda: core.peek("@bob", "p1"),
+            lambda: core.pending("@bob", "p1"),
+            lambda: core.send("@alice", "@bob", "hi 看 a.md:2", kind="say", project="p1"),
+            lambda: core.send("@human", "@bob", "人也不能写", project="p1"),
+            lambda: core.wire_post("@alice", "@bob", "归档前任务", "sync", project="p1"),
+            lambda: core.wire_pull("@bob", "p1"),
+        ]
+        for fn in actions:
+            with self.assertRaises(core.RuleError) as cm:
+                fn()
+            self.assertEqual(cm.exception.code, "room_archived")
+        with self.assertRaises(core.RuleError) as cm:
+            core.read(r["id"], project="p1", agent="@bob")
+        self.assertEqual(cm.exception.code, "room_archived")
+        # 人类只读仍可看消息与任务
+        self.assertEqual(core.read(r["id"], project="p1")["id"], r["id"])
+        self.assertTrue(core.tasks("p1")["tasks"])
+        with self.assertRaises(core.RuleError) as cm:
+            core.archive_project("default")
+        self.assertEqual(cm.exception.code, "can_not_archive")
+
+    def test_room_restore_resumes_cursors(self):
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="恢复测试", project="p1")
+        seen_before = core.peek("@bob", "p1")["seen_seq"]
+        core.archive_project("p1")
+        core.restore_project("p1")
+        self.assertEqual(core.peek("@bob", "p1")["seen_seq"], seen_before)
+        self.assertTrue(core.send("@alice", "@bob", "看 a.md:2", kind="say", thread="恢复测试", project="p1")["ok"])
+        self.assertFalse(core.room_info("p1")["archived"])
+
+    def test_room_delete_requires_archive_and_confirm_and_cascades(self):
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="删除测试", project="p1")
+        core.tasks("p1")
+        with self.assertRaises(core.RuleError) as cm:
+            core.delete_project("p1", confirm=True)
+        self.assertEqual(cm.exception.code, "not_archived")
+        core.archive_project("p1")
+        with self.assertRaises(core.RuleError) as cm:
+            core.delete_project("p1", confirm=False)
+        self.assertEqual(cm.exception.code, "need_confirm")
+        self.assertTrue(core.delete_project("p1", confirm=True)["deleted"])
+        with self.assertRaises(core.RuleError):
+            core.get_project("p1")
+        conn = core.connect()
+        try:
+            left = 0
+            for t in ("messages", "wire", "room_members", "task_meta", "task_meta_audit"):
+                left += conn.execute(
+                    "SELECT COUNT(*) FROM %s WHERE project_id NOT IN (SELECT id FROM projects)" % t).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(left, 0)
+        with self.assertRaises(core.RuleError) as cm:
+            core.delete_project("default", confirm=True)
+        self.assertEqual(cm.exception.code, "can_not_delete")
+
+    def test_room_export_markdown(self):
+        core.dispatch_human("导出测试任务", "@bob", detail="说明文字", project="p1")
+        core.wire_post("@bob", "@human", "导出测试任务", "done", ref="out.md:1", note="完成", project="p1")
+        r = core.export_room_md("p1")
+        md = r["markdown"]
+        self.assertIn("不导出图片与附件文件", md)
+        self.assertIn("导出测试任务", md)
+        self.assertIn("$1", md)
+        self.assertIn("协作信号", md)
+        self.assertEqual((r["messages"], r["wires"]), (1, 1))
+        core.archive_project("p1")
+        self.assertIn("已关闭（归档）", core.export_room_md("p1")["markdown"])
+
     def test_db_path_follows_env_after_import(self):
         """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""
         original_env = os.environ.get("COLON_DB")

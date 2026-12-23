@@ -370,12 +370,54 @@ def cmd_use(args):
 
 
 def cmd_project(args):
+    project = _project(args)
     if args.action == "list":
         r = _http("GET", "/api/hall")
         _die_if_error(r)
         for p in r["rooms"]:
-            print("%-14s %-14s 成员 %-2d watcher %s  %s" % (
-                p["key"], p["name"], p["members"], "开" if p["watcher"] else "关", p.get("root") or ""))
+            print("%-14s %-14s 成员 %-2d watcher %s%s  %s" % (
+                p["key"], p["name"], p["members"], "开" if p["watcher"] else "关",
+                " [已归档]" if p.get("archived") else "", p.get("root") or ""))
+        return
+    if args.action == "archive":
+        if not args.key:
+            print("用法：colon project archive <key>", file=sys.stderr)
+            raise SystemExit(2)
+        actor = _identity(args, required=False) or core.RESERVED_HUMAN
+        r = _http("POST", "/api/room/archive", {"key": args.key, "actor": actor})
+        _die_if_error(r)
+        print("已关闭（归档）：%s（%s）" % (r["key"], r.get("archived_at") or ""))
+        return
+    if args.action == "restore":
+        if not args.key:
+            print("用法：colon project restore <key>", file=sys.stderr)
+            raise SystemExit(2)
+        r = _http("POST", "/api/room/reopen", {"key": args.key})
+        _die_if_error(r)
+        print("已恢复：%s" % r["key"])
+        return
+    if args.action == "delete":
+        if not args.key or not getattr(args, "yes", False):
+            print("用法：colon project delete <key> --yes（永久删除不可逆；仅已归档房间可删）", file=sys.stderr)
+            raise SystemExit(2)
+        r = _http("POST", "/api/room/delete", {"key": args.key, "confirm": True})
+        _die_if_error(r)
+        print("已永久删除：%s" % r["key"])
+        return
+    if args.action == "export":
+        if not args.key:
+            print("用法：colon project export <key> [--out 文件.md]", file=sys.stderr)
+            raise SystemExit(2)
+        r = _http("GET", "/api/room/export?" + urllib.parse.urlencode({"key": args.key}))
+        _die_if_error(r)
+        out = getattr(args, "out", None)
+        if out:
+            with open(out, "w", encoding="utf-8") as f:
+                f.write(r["markdown"])
+            print("已导出：%s（%s，%s 条消息 / %s 条协作信号；不含图片与附件）" %
+                  (out, r["filename"], r["messages"], r["wires"]))
+        else:
+            print(r["markdown"])
         return
     if args.action == "edit":
         payload = {"key": args.key, "name": args.name, "new_key": getattr(args, "new_key", None),
@@ -882,14 +924,16 @@ def build_parser():
     sp = add("use", cmd_use, "切换当前房间")
     sp.add_argument("key")
 
-    sp = add("project", cmd_project, "房间管理：list / add / edit")
-    sp.add_argument("action", choices=["list", "add", "edit"])
+    sp = add("project", cmd_project, "房间管理：list / add / edit / archive / restore / delete / export")
+    sp.add_argument("action", choices=["list", "add", "edit", "archive", "restore", "delete", "export"])
     sp.add_argument("key", nargs="?")
     sp.add_argument("--name")
     sp.add_argument("--new-key", dest="new_key", help="改房间 key")
     sp.add_argument("--root")
     sp.add_argument("--about")
     sp.add_argument("--watcher", choices=["on", "off"])
+    sp.add_argument("--yes", action="store_true", help="delete：确认永久删除（不可逆）")
+    sp.add_argument("--out", help="export：写入的本地 .md 文件路径")
 
     sp = add("role", cmd_role, "设定成员在房间里的身份：colon role @buddy \"后端\"")
     sp.add_argument("agent")
