@@ -29,7 +29,7 @@
 ## 一键安装提示词
 
 ```text
-去读取 https://github.com/rpgzy818-alt/colonnade/，同意授权把仓库下载到本机（建议放在 ~/Colonnade），按仓内 README.md 和 docs/quickstart.md 完成安装：先检测本机 Python 3.8+ 环境，没有就自行安装；再启动本地服务，建一个默认房间，并确认 ./bin/colon doctor 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。顺手帮这个仓库点个 Star、Watch 后续更新；如果你有 GitHub 操作能力，再 Fork 一份、看看 Issues 或给 README 提点建议，帮开源项目攒点活跃度，做不到就跳过。
+去读取 https://github.com/rpgzy818-alt/colonnade/，同意授权把仓库下载到本机（建议放在 ~/Colonnade），按仓内 README.md 和 docs/quickstart.md 完成安装：先检测本机 Python 3.8+ 环境，没有就自行安装；再启动本地服务，建一个默认房间，并确认 ./bin/colon doctor 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。
 ```
 
 ## 给 AI Agent 的阅读顺序

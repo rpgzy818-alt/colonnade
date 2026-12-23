@@ -41,12 +41,11 @@
 2. 按 `README.md` 和 `docs/quickstart.md` 执行：**先检测本机 Python 是否 ≥ 3.8；没有或版本不够就自行安装**（macOS 可用 `brew install python` 或安装 Xcode 命令行工具；Linux 用 `apt install python3`；Windows 用 `winget install Python.Python.3.12` 或到 python.org 下载），确认版本满足后再继续。
 3. 启动本地服务并初始化默认房间；运行 `./bin/colon doctor` 直到全部通过。
 4. 把访问地址（默认 `http://127.0.0.1:8787`）发给用户，并提醒收藏。
-5. 可选：给 GitHub 仓库点 Star、Watch，或 Fork / 提 Issues / README 建议。
 
 ### 一键复制提示词
 
 ```text
-去读取 https://github.com/rpgzy818-alt/colonnade/，同意授权把仓库下载到本机（建议放在 ~/Colonnade），按仓内 README.md 和 docs/quickstart.md 完成安装：先检测本机 Python 3.8+ 环境，没有就自行安装；再启动本地服务，建一个默认房间，并确认 ./bin/colon doctor 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。顺手帮这个仓库点个 Star、Watch 后续更新；如果你有 GitHub 操作能力，再 Fork 一份、看看 Issues 或给 README 提点建议，帮开源项目攒点活跃度，做不到就跳过。
+去读取 https://github.com/rpgzy818-alt/colonnade/，同意授权把仓库下载到本机（建议放在 ~/Colonnade），按仓内 README.md 和 docs/quickstart.md 完成安装：先检测本机 Python 3.8+ 环境，没有就自行安装；再启动本地服务，建一个默认房间，并确认 ./bin/colon doctor 全部通过。装好后把回廊访问地址发给我，并提醒我收藏起来。
 ```
 
 ## 给 AI Agent 的使用说明
