@@ -510,7 +510,7 @@
     <div id="mentionPop"></div>
     <div class="prefs" id="prefs"></div>
     <div class="compose-row">
-      <button class="icon-btn at" id="btnAt" title="选人（可多选）">@</button>
+      <button class="icon-btn at" id="btnAt" title="选人（点击插入）">@</button>
       <button class="icon-btn" id="btnImg" title="选图片上传（也可以直接粘贴图片）">图片</button>
       <button class="icon-btn" id="btnFile" title="选文件：只记路径不传内容">文件</button>
       <textarea id="cInput" rows="1" data-mention="1" placeholder="输入消息内容，可 @ 成员或附加图片 / 文件…"></textarea>
@@ -519,7 +519,7 @@
     <div class="compose-hint">
       <span>写入：<em>房间记录</em></span>
       <span>发给：<em id="toHint">@all</em></span>
-      <span>@ 可多选，选完按 <em>空格</em> 确认</span>
+      <span>@ 点击成员直接插入，可连续 @ 多人</span>
       <span>发送：<em>⌘/Ctrl + Enter</em>（Enter 亦可，Shift+Enter 换行）</span>
       <span>图片：支持粘贴或上传 · 文件：仅附加路径引用，不上传内容</span>
     </div>
@@ -715,7 +715,11 @@ function renderStats(){
 
 function refsHtml(refs){
   return (refs || []).map(r => {
-    if (typeof r === 'string') return `<img class="att-img" src="${esc(r)}" onclick="showImg('${esc(r)}')">`;
+    if (typeof r === 'string') {
+      if (/^data:image\//i.test(r) || /\.(png|jpe?g|gif|webp|svg)([?#].*)?$/i.test(r))
+        return `<img class="att-img" src="${esc(r)}" onclick="showImg('${esc(r)}')">`;
+      return `<span class="att-file" title="${esc(r)}">📎 ${esc(r)}</span>`;
+    }
     if (r && r.type === 'file') return `<span class="att-file" title="${esc(r.path || '')}">📎 ${esc(r.name || r.path)} <span style="color:var(--faint)">${esc(r.path && r.path !== r.name ? '· ' + r.path : '只记路径')}</span></span>`;
     return '';
   }).join('');
@@ -852,34 +856,25 @@ function swTab(tab){
   $('#msgsPane').style.display = tab === 'msgs' ? '' : 'none';
 }
 
-/* ---------- @ 选人（底部输入框：多选；任务/记录回复框：点击即插入） ---------- */
+/* ---------- @ 选人（底部输入框与回复框统一：点击即插入，空格/继续输入即结束 @ 状态） ---------- */
 function renderMention(){
   const members = (state.room && state.room.members) || [];
-  const insert = state.mpMode === 'insert';
-  const allOn = !insert && state.mentions.size === 0;
-  let html = `<div class="mp-head">${insert ? '选择要 @ 的成员（点击即插入）' : '选择收件人（可多选）<span>空格 确认</span>'}</div>
-    <div class="mp-item all ${allOn ? 'on' : ''}" data-m="@all"><span class="av">ALL</span><span>所有人 @all</span><span class="ck">✓</span></div>
+  let html = `<div class="mp-head">选择要 @ 的成员（点击即插入）</div>
+    <div class="mp-item all" data-m="@all"><span class="av">ALL</span><span>所有人 @all</span><span class="ck">✓</span></div>
     <div class="mp-sep"></div>`;
   if (members.length) {
-    html += members.map(m => `<div class="mp-item ${!insert && state.mentions.has(m.agent) ? 'on' : ''}" data-m="${esc(m.agent)}">
+    html += members.map(m => `<div class="mp-item" data-m="${esc(m.agent)}">
       <span class="av">${esc(m.agent.replace('@','').slice(0,2).toUpperCase())}</span><span>${esc(m.agent)}</span>
       ${m.role ? `<span class="rl">${esc(m.role)}</span>` : '<span class="rl"></span>'}<span class="ck">✓</span></div>`).join('');
   } else {
     html += '<div class="mp-empty">当前房间暂无成员，请先邀请 Agent 加入。</div>';
   }
-  html += `<div class="mp-foot">${insert ? '插入后会在回复里 @ 到该成员' : '点击成员可多选 · 未选择时默认发送给 @all'}</div>`;
+  html += `<div class="mp-foot">点击成员即可插入；不选择时默认发送给 @all</div>`;
   $('#mentionPop').innerHTML = html;
   $('#mentionPop').querySelectorAll('.mp-item').forEach(el => el.onclick = e => {
     e.stopPropagation(); // 重绘会移除节点，阻止冒泡到 document 误关弹层
-    const m = el.dataset.m;
-    if (insert) { insertMentionText(m); return; }
-    if (m === '@all') { state.mentions.clear(); }
-    else {
-      if (state.mentions.has(m)) state.mentions.delete(m); else state.mentions.add(m);
-    }
-    renderMention(); updateToHint();
+    insertMentionText(el.dataset.m);
   });
-  if (!insert) updateToHint();
 }
 function updateToHint(){
   const el = $('#cInput');
@@ -896,7 +891,7 @@ function positionMention(){
 }
 function openMention(el){
   state.mpTargetEl = el || $('#cInput');
-  state.mpMode = (state.mpTargetEl.id === 'cInput') ? 'multi' : 'insert';
+  state.mpMode = 'insert';
   state.mentions.clear(); state.mpOpen = true;
   renderMention(); positionMention();
 }
@@ -922,20 +917,16 @@ function insertMentionText(agent){
   const np = p + text.length; ta.selectionStart = ta.selectionEnd = np;
   syncDraftFromEl(ta); closeMention(); ta.focus(); if (ta.id === 'cInput') autoGrow(ta);
 }
-function confirmMention(){
-  if (!state.mpOpen) return;
-  if (state.mpMode === 'insert') {
-    if (state.mentions.size) { insertMentionText([...state.mentions][0]); } else closeMention();
+function syncMentionInput(ta){
+  if (!ta) return;
+  const pos = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+  const before = ta.value.slice(0, pos);
+  if (state.mpOpen && state.mpTargetEl === ta) {
+    // 光标前仍是独立的 @ 才保留选择器；一旦输入空格/换行/其他字符就结束 @ 状态
+    if (!/(^|[\s])@$/.test(before)) closeMention();
     return;
   }
-  const ta = state.mpTargetEl || $('#cInput');
-  stripTriggerAt(ta);
-  const arr = state.mentions.size ? [...state.mentions] : ['@all'];
-  const text = arr.join(' ') + ' ';
-  const p = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
-  ta.value = ta.value.slice(0, p) + text + ta.value.slice(ta.selectionEnd != null ? ta.selectionEnd : p);
-  const np = p + text.length; ta.selectionStart = ta.selectionEnd = np;
-  closeMention(); ta.focus(); if (ta.id === 'cInput') autoGrow(ta);
+  if (/(^|[\s])@$/.test(before)) openMention(ta);
 }
 function roomMemberNames(){ return ((state.room && state.room.members) || []).map(m => m.agent); }
 function targetsFromText(body){
@@ -981,8 +972,8 @@ async function sendMessage(){
   if (!(state.room && state.room.members && state.room.members.length)) {
     toast('当前房间暂无成员，请先按右上角「邀请 Agent 加入」的指引接入'); return;
   }
-  // 收件人 = 选择器选中 + 正文里敲的 @成员（只认本房间成员；@all 优先）
-  const to = resolveTargets(body, [...state.mentions], ['@all']);
+  // 收件人 = 正文里敲的 @成员（只认本房间成员；@all 优先；未指定时默认 @all）
+  const to = resolveTargets(body, [], ['@all']);
   const refs = state.refs.map(r => r.kind === 'img' ? r.url : ({type:'file', name:r.name, path:r.path}));
   $('#btnSend').disabled = true;
   const r = await post('/api/send', {sender:'@human', project: state.project, to, kind:'say', body, refs});
@@ -1178,13 +1169,12 @@ document.addEventListener('input', e => {
   const rt = e.target.closest('textarea[data-rdraft]');
   if (rt) state.msgDrafts[rt.dataset.rdraft] = rt.value;
   const mt = e.target.closest('textarea[data-mention]');
-  if (mt && mt.id !== 'cInput' && mt.value[mt.selectionStart - 1] === '@' && !state.mpOpen) openMention(mt);
+  if (mt && mt.id !== 'cInput') syncMentionInput(mt);
 });
 document.addEventListener('keydown', e => {
   const rt = e.target.closest('textarea[data-rdraft]');
-  if (state.mpOpen && e.target === state.mpTargetEl && state.mpMode === 'insert') {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); closeMention(); return; }
-    if (e.key === 'Escape') { e.preventDefault(); closeMention(); return; }
+  if (state.mpOpen && e.target === state.mpTargetEl && e.key === 'Escape') {
+    e.preventDefault(); closeMention(); return;
   }
   const dt = e.target.closest && e.target.closest('textarea[data-draft]');
   if (dt && e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && !state.mpOpen) {
@@ -1307,13 +1297,16 @@ $('#cInput').addEventListener('input', e => {
   autoGrow(e.target);
   const ta = e.target;
   if (!state.mpOpen) updateToHint();
-  if (ta.value[ta.selectionStart - 1] === '@' && !state.mpOpen) openMention(ta);
+  syncMentionInput(ta);
 });
 $('#cInput').addEventListener('keydown', e => {
   if (e.isComposing) return;
-  if (state.mpOpen && e.key === ' ') { e.preventDefault(); confirmMention(); return; }
-  if (state.mpOpen && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); confirmMention(); return; }
-  if (e.key === 'Escape' && state.mpOpen) { closeMention(); return; }
+  if (state.mpOpen && e.key === 'Escape') { e.preventDefault(); closeMention(); return; }
+  if (state.mpOpen && e.key === ' ') closeMention();
+  if (state.mpOpen && e.key === 'Enter') {
+    if (!e.shiftKey && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); closeMention(); return; }
+    closeMention();
+  }
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendMessage(); return; }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
 });
