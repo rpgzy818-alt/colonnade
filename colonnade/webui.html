@@ -124,7 +124,7 @@
   .kbd{font-family:var(--mono);font-size:11px;background:var(--surface);color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-weight:400}
   .hello .h-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
-  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px}
+  .stats{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:18px}
   .stat{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;cursor:pointer;transition:border-color .15s,transform .15s;text-align:left}
   .stat:hover{border-color:var(--line-strong);transform:translateY(-1px)}
   .stat.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(11,122,99,.12)}
@@ -138,6 +138,7 @@
   .tf-btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
   .tf-btn.on b{color:var(--accent)}
   .tf-tip{font-size:11.5px;color:var(--faint)}
+  .st-all .n{color:var(--ink)}
   .st-waiting .n{color:var(--sand-ink)} .st-waiting .k i{background:var(--sand)}
   .st-review .n{color:var(--accent-2)} .st-review .k i{background:var(--accent)}
   .st-blocked .n{color:var(--danger)} .st-blocked .k i{background:var(--danger)}
@@ -487,11 +488,9 @@
             <span class="bb-t">任务看板</span><span class="bb-s">派发任务、跟踪状态、确认结项</span>
             <button class="btn primary" id="btnNewTask">＋ 派发任务</button>
           </div>
-          <div class="taskfilter" id="taskFilter"></div>
           <div class="viewhint">看板只跟踪「任务」；日常对话与回复请用底部输入框，统一写入 <b>房间记录</b>。</div>
           <div id="tasks"></div>
         </div>
-        <div id="tasksPane"><div id="tasks"></div></div>
 
         <div id="msgsPane" style="display:none">
           <div class="sec-title"><b>房间记录</b><span id="msgMeta"></span><span class="rule"></span><span>完整对话 · 最新在上 · 每次 50 条</span></div>
@@ -702,19 +701,14 @@ async function loadRoomData(){
 /* ---------- 渲染 ---------- */
 function renderStats(){
   const s = state.data.stats;
-  const cells = [['waiting','待你决策'],['review','待验收'],['blocked','受阻'],['doing','进行中'],['todo','待接单'],['done','已完成']];
-  $('#stats').innerHTML = cells.map(([k,label]) =>
-    `<button class="stat st-${k} ${state.filter === k ? 'on' : ''}" data-f="${k}"><div class="n">${s[k] || 0}</div><div class="k"><i></i>${label}</div></button>`).join('');
+  const cells = [['all','全部任务'],['waiting','待你决策'],['review','待验收'],['blocked','受阻'],['doing','进行中'],['todo','待接单'],['done','已完成']];
+  $('#stats').innerHTML = cells.map(([k,label]) => {
+    const n = k === 'all' ? state.data.tasks.length : (s[k] || 0);
+    return `<button class="stat st-${k} ${state.filter === k ? 'on' : ''}" data-f="${k}"><div class="n">${n}</div><div class="k"><i></i>${label}</div></button>`;
+  }).join('');
   $('#stats').querySelectorAll('.stat').forEach(el => el.onclick = () => {
-    state.filter = (state.filter === el.dataset.f) ? 'all' : el.dataset.f; render(true);
+    state.filter = (el.dataset.f === 'all') ? 'all' : ((state.filter === el.dataset.f) ? 'all' : el.dataset.f); render(true);
   });
-  const tf = $('#taskFilter');
-  if (tf) {
-    const total = state.data.tasks.length;
-    tf.innerHTML = `<button class="tf-btn ${state.filter === 'all' ? 'on' : ''}" id="btnAllTasks">全部任务 <b>${total}</b></button>
-      <span class="tf-tip">${state.filter === 'all' ? '展示全部进行中任务，已完成任务折叠在底部' : '当前按状态筛选，点击「全部任务」返回总览'}</span>`;
-    $('#btnAllTasks').onclick = () => { state.filter = 'all'; render(true); };
-  }
   $('#cntTasks').textContent = state.data.tasks.length;
   $('#cntMsgs').textContent = state.msgTotal;
 }
@@ -803,13 +797,13 @@ function taskHtml(t){
   const overdue = t.overdue ? `<span class="overdue">⏰ 超过 15 分钟没人接单</span>` : '';
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
   const detail = open ? `<div class="t-detail">
-      <div class="blk" style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h4 style="margin:0">进度可视化 · 对话与结论</h4><button class="mreply" style="margin-left:auto" data-act="thread" data-t="${esc(t.thread)}">在房间记录中查看本线程 →</button></div>
-      ${msgs ? `<div class="blk">${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">暂无对话记录，仅同步到机面协同信号。</div>'}
-      ${wires ? `<div class="blk"><h4>机面信号 · Agent 协同轨迹（已自动归并）</h4>${wires}</div>` : ''}
       <div class="reply">
         <textarea data-draft="${esc(t.thread)}" data-mention="1" placeholder="${t.status === 'waiting' ? '填写决策意见（会同步到房间记录）；输入 @ 可提醒其他成员，Agent 下次上桥即可查看' : '补充说明或反馈（会同步到房间记录）；输入 @ 可提醒其他成员，Agent 下次上桥即可查看'}">${esc(state.drafts[t.thread] || '')}</textarea>
         <button class="btn primary" data-act="reply" data-t="${esc(t.thread)}">发回去</button>
       </div>
+      <div class="blk" style="display:flex;align-items:center;gap:8px;margin:12px 0 6px"><h4 style="margin:0">进度可视化 · 对话与结论</h4><button class="mreply" style="margin-left:auto" data-act="thread" data-t="${esc(t.thread)}">在房间记录中查看本线程 →</button></div>
+      ${msgs ? `<div class="blk">${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">暂无对话记录，仅同步到机面协同信号。</div>'}
+      ${wires ? `<div class="blk"><h4>机面信号 · Agent 协同轨迹（已自动归并）</h4>${wires}</div>` : ''}
     </div>` : '';
   return `<article class="task st-${t.status}" data-thread="${esc(t.thread)}">
     <div class="t-head"><span class="pill ${t.status}">${ui.icon} ${ui.pill}</span>
