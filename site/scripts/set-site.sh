@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# 回廊 Colonnade 官网：把 __SITE__ / __SIGNIN__ 占位域名替换成真实域名，并做残留与链接校验。
+# 用法：./scripts/set-site.sh https://colonnade.example.com [https://signin.example.com] [https://github.com/<owner>/colonnade]
+# 说明：替换不可逆，请在副本（dist/site-colonnade）或干净工作区里执行；换域名时重跑即可。
+set -euo pipefail
+
+SITE="${1:-}"
+if [ -z "$SITE" ]; then
+  echo "用法：./scripts/set-site.sh https://colonnade.example.com [https://signin.example.com] [https://github.com/<owner>/colonnade]" >&2
+  exit 1
+fi
+case "$SITE" in
+  http://*|https://*) ;;
+  *) echo "域名需带协议，例如 https://colonnade.example.com" >&2; exit 1 ;;
+esac
+SITE="${SITE%/}"
+
+# 签到会（同级子产品）域：不给就按站点第一段换成 signin 推导
+# colonnade.example.com -> signin.example.com
+SIGNIN="${2:-}"
+if [ -z "$SIGNIN" ]; then
+  _scheme="${SITE%%://*}"
+  _host="${SITE#*://}"
+  _tail="${_host#*.}"
+  SIGNIN="${_scheme}://signin.${_tail}"
+  echo "未指定签到会域，按站点推导为 ${SIGNIN}（如需覆盖请传第二个参数）"
+else
+  case "$SIGNIN" in
+    http://*|https://*) ;;
+    *) echo "签到会域需带协议，例如 https://signin.example.com" >&2; exit 1 ;;
+  esac
+  SIGNIN="${SIGNIN%/}"
+fi
+
+# GitHub 仓库地址（可选第三个参数或环境变量 GITHUB_URL）：把页内 https://github.com/ 占位换成真实仓库
+GITHUB="${3:-${GITHUB_URL:-}}"
+if [ -n "$GITHUB" ]; then
+  case "$GITHUB" in
+    http://*|https://*) ;;
+    *) echo "GitHub 地址需带协议，例如 https://github.com/owner/colonnade" >&2; exit 1 ;;
+  esac
+  GITHUB="${GITHUB%/}"
+fi
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+if sed --version >/dev/null 2>&1; then
+  SEDI=(sed -i)
+else
+  SEDI=(sed -i '')
+fi
+
+for ph in __SITE__ __SIGNIN__; do
+  FILES=$(grep -rl "$ph" --include="*.html" --include="*.xml" --include="*.txt" . --exclude-dir=scripts || true)
+  if [ -z "$FILES" ]; then
+    echo "没有找到 $ph 占位，可能已替换过。"
+    continue
+  fi
+  for f in $FILES; do
+    if [ "$ph" = "__SITE__" ]; then
+      "${SEDI[@]}" "s|__SITE__|${SITE}|g" "$f"
+    else
+      "${SEDI[@]}" "s|__SIGNIN__|${SIGNIN}|g" "$f"
+    fi
+    echo "替换 $ph → $f"
+  done
+done
+
+if [ -n "$GITHUB" ]; then
+  for f in index.html 404.html; do
+    [ -f "$f" ] && "${SEDI[@]}" "s|https://github.com/|${GITHUB}/|g" "$f" || true
+    [ -f "$f" ] && "${SEDI[@]}" "s|https://github.com/\"|${GITHUB}\"|g" "$f" || true
+  done
+  echo "替换 GitHub 占位 → ${GITHUB}"
+else
+  echo "未指定 GitHub 仓库地址，页面里的 GitHub 链接仍指向 https://github.com/（可用第三个参数或 GITHUB_URL 覆盖）"
+fi
+
+echo "---- 校验残留占位 ----"
+if grep -rn "__SITE__\|__SIGNIN__" --include="*.html" --include="*.xml" --include="*.txt" . --exclude-dir=scripts; then
+  echo "!! 仍有残留，请检查上面的文件" >&2
+  exit 1
+fi
+echo "OK：回廊站 ${SITE}，签到会互链 ${SIGNIN}，GitHub ${GITHUB:-（未替换）}"
+
+echo "---- 本地资源/链接校验 ----"
+if [ -f "$ROOT/scripts/check-links.py" ]; then
+  python3 "$ROOT/scripts/check-links.py" --root "$ROOT"
+fi
+
+echo "---- 抽查 canonical / og:url / sitemap ----"
+grep -h 'rel="canonical"' index.html | sed 's/^ */  /' || true
+grep -h 'property="og:url"' index.html | sed 's/^ */  /' || true
+grep -h '<loc>' sitemap.xml | sed 's/^ */  /' || true
+grep -n '__SITE__' robots.txt || true

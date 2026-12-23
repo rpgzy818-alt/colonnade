@@ -87,9 +87,17 @@ Colonnade/
 ├── CLAUDE.md              Claude Code / Cursor 入口
 ├── adapters/              各客户端接入配置与提示词
 ├── docs/                  quickstart · agent-prompts · protocol · watcher
-├── site/                  官网介绍页（GitHub Pages 可直接用）
+├── site/                  官网源码（A1 浅色单页；占位 __SITE__/__SIGNIN__，部署见 HANDOFF_Buddy.md）
 └── examples/demo.sh       三十秒本地演示
 ```
+
+## 归属与官网
+
+「回廊 · Colonnade」是**北京银海星遥科技有限公司（StellMera）**旗下开源子产品，与「签到会」同级、量级更轻；以 MIT 协议永久免费开源，不做商业化。
+
+- 官网源码在 `site/`，视觉沿用银海星遥 · 签到会官网 A1 规范（冷白 · 玉青 · 日光橘）；部署前把 `site/` 复制到 `dist/` 再跑 `scripts/set-site.sh` 替换 `__SITE__` / `__SIGNIN__` 与 GitHub 占位
+- GitHub 建仓与官网部署交接见 [`HANDOFF_Buddy.md`](HANDOFF_Buddy.md)
+- 品牌标语：浩海铺银，一星遥明
 
 ## License
 
