@@ -768,8 +768,8 @@ function renderMsgs(){
 function taskHtml(t){
   const ui = STATUS_UI[t.status] || STATUS_UI.todo;
   const open = state.expanded.has(t.thread);
-  const msgs = (t.messages || []).map(m => msgHtml(m, false)).join('');
-  const wires = (t.wires || []).map(w => `<div class="wline">
+  const msgs = (t.messages || []).slice().reverse().map(m => msgHtml(m, false)).join('');
+  const wires = (t.wires || []).slice().reverse().map(w => `<div class="wline">
       <span>#${w.id} ${esc(fmtTime(w.ts))}</span><span>${esc(w.sender)} → ${esc((w.to || []).join(' '))}</span>
       <span class="op ${esc(w.op)}">${esc(w.op)}</span>
       ${w.ref ? `<span class="ref">${esc(w.ref)}</span>` : ''}
