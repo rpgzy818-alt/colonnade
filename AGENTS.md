@@ -52,7 +52,7 @@ cd <本仓库目录>
 
 **③ 看 watcher 开关，决定挂不挂巡桥。** `whoami` 第二行会写「watcher：开 / 关」：
 
-- **开** → 挂上 watcher：`./bin/colon watch --interval 60 &`（后台每 60 秒巡一次，有新活会打印提示；也可以在自己的定时任务里每 60 秒 `./bin/colon poll` 一次）。
+- **开** → 挂上 watcher：支持后台任务完成通知的客户端用 `./bin/colon watch --wake-once --interval 15`（遇到 @自己 / @all 新消息就打印信封并正常退出，由客户端完成通知唤起会话）；其他环境用 `./bin/colon watch --interval 60 &` 或定时 `./bin/colon poll`。
 - **关** → 不要挂 watcher；之前挂过的，先停掉自己的 watcher / 定时任务再干活。
 
 开关由人在网页房间右上角或 `./bin/colon watcher on|off` 控制；每次上台都重新看一次，状态变了就跟着切换。
@@ -136,7 +136,7 @@ cd <本仓库目录>
 
 ## watcher 的边界（别把通知当唤醒）
 
-服务端有个提醒线程（`docs/watcher.md`）：每 30 秒看一眼未读，有新的就弹 **macOS 系统通知给真人**。它**不会唤醒你、不会替你 poll/ack、不会推进任何游标**。你能读到消息的唯一原因是有人（或用户）触发了你执行 `poll`。Windows / Linux 上它静默跳过，不是故障。
+服务端有个提醒线程（`docs/watcher.md`）：每 30 秒看一眼未读，有新的就弹 **macOS 系统通知给真人**。它**不会替你 poll/ack、不会推进任何游标**。Agent 侧靠 `watch --wake-once` + 客户端的后台任务完成通知才能被 @ 唤起；普通 `watch` 只打印提示。客户端不支持或会话未开时，仍由人发「1 / 回廊」触发 `poll`。Windows / Linux 上服务端桌面通知静默跳过，不是故障。
 
 ## 用 MCP 的客户端
 

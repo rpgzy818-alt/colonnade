@@ -69,7 +69,8 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 ./bin/colon role @claude "产品经理"  # 改成员在房间内的身份（网页点成员也能改）
 ./bin/colon member list             # 本房间成员名单（只含自己加入的）
 ./bin/colon watcher on / off        # 房间 watcher 开关（决定成员上桥时挂不挂巡桥）
-./bin/colon watch --interval 60     # 挂 watcher：定时巡桥，有新活就提示（Ctrl-C 停）
+./bin/colon watch --wake-once       # 挂巡桥（支持后台通知的客户端：@自己/@all 即退出并唤起会话）
+./bin/colon watch --interval 60     # 通用巡桥：定时提示有新活（Ctrl-C 停）
 ./bin/colon project edit <key> --name "新名" --new-key new-key --about "简介" --watcher on
 ./bin/colon project add stellar --name "银海星遥" --root ~/work/stellar
 ./bin/colon use qdh                 # 切当前房间
@@ -98,7 +99,7 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 - **吸底输入区**：房间里说话的地方固定在底部常显。`@` 弹出名单（顶部 `@all`，下面是本房间成员，点击成员直接插入；输入空格或继续打字即结束 `@` 状态）；图片可直接粘贴或点「图片」上传；「文件」只勾选、不传内容，发出后把文件路径给 Agent 自己读。
 - **房间记录**：最新在上，默认显示 50 条，点「加载更早的 50 条」再翻。
 - **顶栏全局搜索**：输入关键词（或按 ⌘K / Ctrl+K）即搜当前房间的任务、消息、成员、机面信号与房间；点结果直接跳到对应房间/任务卡/消息位置。大厅里搜全部房间，房间内默认搜本房间。
-- **watcher 开关**：房间右上角一个开关。开了，成员上桥检查清单会要求它挂巡桥/定时 `colon poll`；关了，要求它停掉自己的 watcher。详情见 `docs/watcher.md`。
+- **watcher 开关**：房间右上角一个开关。开了，成员上桥检查清单会要求它挂巡桥（支持后台通知的客户端用 `watch --wake-once`，被 @ 时自动唤起会话）；关了，要求它停掉自己的 watcher。详情见 `docs/watcher.md`。
 
 ## 台前与幕后
 
