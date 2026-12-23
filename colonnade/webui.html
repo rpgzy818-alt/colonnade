@@ -517,6 +517,7 @@
       <span>写入：<em>房间记录</em></span>
       <span>发给：<em id="toHint">@all</em></span>
       <span>@ 可多选，选完按 <em>空格</em> 确认</span>
+      <span>发送：<em>⌘/Ctrl + Enter</em>（Enter 亦可，Shift+Enter 换行）</span>
       <span>图片：支持粘贴或上传 · 文件：仅附加路径引用，不上传内容</span>
     </div>
     <input type="file" id="fileImg" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
@@ -1184,6 +1185,11 @@ document.addEventListener('keydown', e => {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); closeMention(); return; }
     if (e.key === 'Escape') { e.preventDefault(); closeMention(); return; }
   }
+  const dt = e.target.closest && e.target.closest('textarea[data-draft]');
+  if (dt && e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && !state.mpOpen) {
+    e.preventDefault(); const btn = dt.closest('.reply') && dt.closest('.reply').querySelector('[data-act="reply"]');
+    if (btn) btn.click(); return;
+  }
   if (rt && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !state.mpOpen) { e.preventDefault(); sendReply(+rt.dataset.rdraft); }
 });
 
@@ -1307,6 +1313,7 @@ $('#cInput').addEventListener('keydown', e => {
   if (state.mpOpen && e.key === ' ') { e.preventDefault(); confirmMention(); return; }
   if (state.mpOpen && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); confirmMention(); return; }
   if (e.key === 'Escape' && state.mpOpen) { closeMention(); return; }
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendMessage(); return; }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
 });
 $('#cInput').addEventListener('paste', e => {
