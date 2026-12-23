@@ -577,21 +577,67 @@ class ColonnadeTest(unittest.TestCase):
             self.assertEqual(b["task_id"], tid)
             self.assertTrue(Path(out).exists())
             md = Path(out).read_text(encoding="utf-8")
-            for sec in ("## 1. 目标（一句话）", "## 2. 已完成（带指针）", "## 3. 未完成 / 下一步",
-                        "## 4. 关键决策", "## 5. 未决问题 / 阻塞", "## 6. 不能忘的约束 + 回廊指针"):
+            for sec in ("# 接棒单", "## 怎么来这个房间", "## 怎么接这个任务",
+                        "## 最近进展（自动摘）", "## 接手后先做"):
                 self.assertIn(sec, md)
             self.assertIn("$%d" % tid, md)
-            self.assertIn("wire handoff", md)
+            self.assertNotIn("【待填】", md)
+            self.assertNotIn("wire handoff", md)
             rs = core.resume_text("p1", "$%d" % tid, card=out)
             self.assertIn("你是 @bob", rs["text"])
             self.assertIn(out, rs["text"])
-            self.assertIn("读交接卡", rs["text"])
+            self.assertIn("读接棒单", rs["text"])
             self.assertIn("whoami", rs["text"])
             self.assertEqual(rs["owner"], "@bob")
             # 未接单且最后一条发给 @all 时，owner 从线程历史收件人兜底，不退化成 @agent
             core.send("@human", "@all", "补充一条全员可见", kind="say", thread="交接卡测试", project="p1")
             rs2 = core.resume_text("p1", "$%d" % tid, card=out)
             self.assertEqual(rs2["owner"], "@bob")
+
+    def test_task_handoff_one_click_and_thread_since_reset(self):
+        old = (core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS)
+        core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS = 2, 99999, 5, 99999
+        try:
+            core.dispatch_human("一键换班测试", "@bob", detail="目的", project="p1")
+            tid = [t for t in core.tasks("p1")["tasks"] if t["thread"] == "一键换班测试"][0]["task_id"]
+            for i in range(3):
+                core.send("@alice", "@bob", "看 a.md:%d 第%d条" % (i + 1, i), kind="say",
+                          thread="一键换班测试", project="p1")
+            t0 = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "一键换班测试"][0]
+            self.assertEqual(t0["context"]["level"], "yellow")
+            self.assertEqual(t0["since_handoff"]["messages"], 4)  # 1 条派单 + 3 条消息
+            # 一键交接：生成机器接棒单 + 写 handoff 基线 + 返回开场白
+            r = core.task_handoff("p1", "$%d" % tid)
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["task_id"], tid)
+            self.assertEqual(r["owner"], "@bob")
+            self.assertTrue(Path(r["card_path"]).exists())
+            md = Path(r["card_path"]).read_text(encoding="utf-8")
+            self.assertIn("接棒单", md)
+            self.assertIn("怎么来这个房间", md)
+            self.assertIn("不用填写", md)
+            self.assertNotIn("【待填】", md)
+            self.assertIn("你是 @bob", r["text"])
+            self.assertIn("whoami", r["text"])
+            d1 = core.tasks("p1")
+            t1 = [x for x in d1["tasks"] if x["thread"] == "一键换班测试"][0]
+            self.assertEqual(t1["since_handoff"]["messages"], 0)
+            self.assertEqual(t1["context"]["level"], "ok")
+            self.assertNotEqual(d1["context"]["level"], "orange")
+            # 下一轮：从换班那刻起重新累计——线程再 3 条又黄，房间再 6 条又橙
+            for i in range(3):
+                core.send("@alice", "@bob", "看 b.md:%d 补充%d" % (i + 1, i), kind="say",
+                          thread="一键换班测试", project="p1")
+            t2 = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "一键换班测试"][0]
+            self.assertEqual(t2["context"]["level"], "yellow")
+            for i in range(3):
+                core.send("@alice", "@bob", "看 c.md:%d 再补充%d" % (i + 1, i), kind="say",
+                          thread="一键换班测试", project="p1")
+            d3 = core.tasks("p1")
+            self.assertEqual(d3["context"]["level"], "orange")
+            self.assertEqual(d3["context"]["since_handoff"]["messages"], 6)
+        finally:
+            core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS = old
 
     def test_db_path_follows_env_after_import(self):
         """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""

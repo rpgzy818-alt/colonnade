@@ -444,7 +444,7 @@ def cmd_brief(args):
         payload["out"] = args.out
     r = _http("POST", "/api/task/brief", payload)
     _die_if_error(r)
-    print("已生成交接卡：$%s「%s」→ %s（补齐【待填】后发 wire handoff，ref=该文件）" %
+    print("已生成接棒单：$%s「%s」→ %s（机器自动填好，不用填写；新会话读它即可接上）" %
           (r["task_id"], r["thread"], r["path"]))
 
 

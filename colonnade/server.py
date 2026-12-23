@@ -316,6 +316,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(core.generate_brief(
                     project=b.get("project") or "default", ref=b.get("ref") or b.get("thread") or "",
                     out=b.get("out") or None))
+            if u.path == "/api/task/handoff":
+                return self._json(core.task_handoff(
+                    project=b.get("project") or "default", ref=b.get("ref") or b.get("thread") or ""))
             if u.path == "/api/task/meta":
                 return self._json(core.set_task_meta(
                     project=b.get("project") or "default", ref=b.get("ref") or "",

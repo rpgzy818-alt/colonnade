@@ -472,14 +472,73 @@ CTX_LABELS = {"ok": "正常", "yellow": "会话有点长了，可准备交接", 
 CTX_NOTE = "按房间可见消息条数/字数统计，是体量代理指标，不是模型实际 token"
 
 
+def _handoff_baseline(conn, pid, thread=None):
+    """最近一次 handoff 的 (after_msg_id, ts)。新数据按消息 id 游标比（避免同秒歧义），老数据退回按时间比。"""
+    if thread:
+        row = conn.execute(
+            "SELECT ts, payload FROM wire WHERE project_id=? AND thread=? AND op='handoff' ORDER BY id DESC LIMIT 1",
+            (pid, thread)).fetchone()
+    else:
+        row = conn.execute(
+            "SELECT ts, payload FROM wire WHERE project_id=? AND op='handoff' ORDER BY id DESC LIMIT 1",
+            (pid,)).fetchone()
+    if not row:
+        return None, ""
+    after = None
+    try:
+        p = json.loads(row["payload"] or "{}")
+        if isinstance(p, dict) and p.get("after_msg_id") is not None:
+            after = int(p["after_msg_id"])
+    except Exception:
+        after = None
+    return after, row["ts"] or ""
+
+
+def _count_since(msgs, after_id, base_ts):
+    """统计基线之后新增消息的条数与字数（优先按 id 游标，否则按时间）。"""
+    if after_id is not None:
+        sel = [m for m in msgs if int(m.get("id") or 0) > after_id]
+    else:
+        sel = [m for m in msgs if (m.get("ts") or "") > (base_ts or "")]
+    return {"messages": len(sel), "chars": sum(len(m.get("body") or "") for m in sel)}
+
+
 def _room_since_handoff(conn, pid):
-    """距最近一次 wire handoff（或建房）以来的消息条数与字数；handoff 后重置基线。"""
-    row = conn.execute("SELECT MAX(ts) AS t FROM wire WHERE project_id=? AND op='handoff'", (pid,)).fetchone()
-    base = row["t"] if row and row["t"] else ""
-    r = conn.execute(
-        "SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(body)),0) AS c FROM messages WHERE project_id=? AND ts > ?",
-        (pid, base)).fetchone()
-    return {"messages": r["n"], "chars": r["c"], "baseline_ts": base or None}
+    """距最近一次 wire handoff（或建房）以来的房间新增消息条数与字数；handoff 后重置基线。"""
+    after, base_ts = _handoff_baseline(conn, pid, None)
+    if after is not None:
+        r = conn.execute(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(body)),0) AS c FROM messages WHERE project_id=? AND id > ?",
+            (pid, after)).fetchone()
+    else:
+        r = conn.execute(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(body)),0) AS c FROM messages WHERE project_id=? AND ts > ?",
+            (pid, base_ts)).fetchone()
+    return {"messages": r["n"], "chars": r["c"], "baseline_ts": base_ts or None}
+
+
+def _thread_owner(conn, pid, thread, tinfo):
+    """负责人：任务 owner → 该线程历史收件人里的具名 Agent 兜底 → @agent。返回 (owner, role)。"""
+    owner = tinfo.get("owner") or ""
+    if not owner or owner == "@agent":
+        for rr in conn.execute(
+                "SELECT to_json FROM messages WHERE project_id=? AND thread=? ORDER BY id ASC",
+                (pid, thread)).fetchall():
+            try:
+                tos = json.loads(rr["to_json"] or "[]")
+            except Exception:
+                tos = []
+            pick = [x for x in tos if x not in (RESERVED_HUMAN, "@all")]
+            if pick:
+                owner = pick[0]
+                break
+    owner = owner or "@agent"
+    role = ""
+    if owner != "@agent":
+        rr = conn.execute("SELECT role FROM room_members WHERE project_id=? AND agent=?",
+                          (pid, owner)).fetchone()
+        role = (rr["role"] if rr else "") or ""
+    return owner, role
 
 
 def _brief_default_path(row, task_id):
@@ -490,7 +549,7 @@ def _brief_default_path(row, task_id):
 
 
 def generate_brief(project="default", ref="", out=None):
-    """生成六段一页纸交接卡骨架并写盘（不进消息正文）。完成后由 Agent/人补齐并发 wire handoff。"""
+    """生成一页「接棒单」：机器自动填好，不用人填写。怎么来房间 / 怎么接任务 / 最近进展 / 先做什么。"""
     conn = connect()
     try:
         pid = _pid(conn, project)
@@ -506,40 +565,47 @@ def generate_brief(project="default", ref="", out=None):
     finally:
         conn.close()
     tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
+    conn = connect()
+    try:
+        owner, role = _thread_owner(conn, pid, thread, tinfo)
+    finally:
+        conn.close()
     path = Path(out).expanduser() if out else _brief_default_path(prow, trow["task_id"])
     tid = trow["task_id"]
     if msgs:
         last = msgs[-1]
-        last_line = "#%s · %s · %s：%s" % (last.get("id"), last.get("ts"), last.get("sender"),
+        last_line = "#%s · %s · %s：%s" % (last.get("id"), (last.get("ts") or "")[5:16], last.get("sender"),
                                            (last.get("summary") or "")[:60])
     else:
         last_line = "（暂无消息）"
+    open_asks = [m for m in msgs if m.get("kind") == "ask" and m.get("state") == "open" and m.get("needs_reply")]
+    ask_line = "、".join("#%s（%s 发）" % (m.get("id"), m.get("sender")) for m in open_asks[:5]) or "无"
+    last_w = wires[-1] if wires else None
+    wire_line = ("%s · %s · %s%s" % (last_w.get("op"), last_w.get("sender"), (last_w.get("ts") or "")[5:16],
+                                     (" · " + (last_w.get("note") or last_w.get("ref") or "")) if (last_w.get("note") or last_w.get("ref")) else "")
+                 if last_w else "无")
+    who = owner + ("（%s）" % role if role else "")
     parts = [
-        "# 交接卡 · $%s %s（%s）" % (tid, thread, time.strftime("%Y-%m-%d")),
+        "# 接棒单 · $%s %s（%s）" % (tid, thread, time.strftime("%Y-%m-%d")),
         "",
-        "> 由 `colon brief` 生成骨架；请补齐【待填】项。≤1 页、每条带指针、不复述聊天记录；完成后写回本文件并发 `wire handoff`（ref=本文件路径）重置体量基线。",
+        "> 回廊自动生成，拿来就能接，不用填写。",
         "",
-        "## 1. 目标（一句话）",
-        "【待填】要达成什么、验收标准是什么。",
+        "## 怎么来这个房间",
+        "- 房间 key：`%s`（回廊房间，不是文件夹）" % project,
+        "- 第一条命令：`./bin/colon --as %s --project %s whoami`" % (owner, project),
         "",
-        "## 2. 已完成（带指针）",
-        "- [ ] 【待填】事项 —— 证据：文件:行 / 提交号 / #消息号",
+        "## 怎么接这个任务",
+        "- 任务号：`$%s`　线程：%s" % (tid, thread),
+        "- 负责人：%s　状态：%s" % (who, tinfo.get("status_label") or "—"),
+        "- 上回廊巡一遍：`whoami` → `poll` → 读未读 → `pending` / `read <#id>`",
         "",
-        "## 3. 未完成 / 下一步（最多 3 条，按顺序）",
-        "1. 【待填】具体动作 → 验收方式",
-        "",
-        "## 4. 关键决策（谁定的、为什么）",
-        "- 【待填】决定：……；原因：……（谁定的）",
-        "",
-        "## 5. 未决问题 / 阻塞",
-        "- 【待填】无则写「无」",
-        "",
-        "## 6. 不能忘的约束 + 回廊指针",
-        "- 约束：【待填】",
-        "- 房间：%s　任务：$%s　线程：%s" % (project, tid, thread),
-        "- 状态：%s　负责人：%s" % (tinfo.get("status_label") or "—", tinfo.get("owner") or "—"),
+        "## 最近进展（自动摘）",
         "- 最近消息：%s" % last_line,
-        "- 未读/在手：见 `colon pending` / `colon poll`",
+        "- 还没回复的提问：%s" % ask_line,
+        "- 最近机面信号：%s" % wire_line,
+        "",
+        "## 接手后先做",
+        "- 读完这页，上回廊把未读看完，沿用这个线程继续没做完的事；办完在本线程回一句并 `ack`。",
         "- 生成时间：%s" % now_str(),
         "",
     ]
@@ -547,11 +613,11 @@ def generate_brief(project="default", ref="", out=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(md, encoding="utf-8")
     return {"ok": True, "task_id": tid, "thread": thread, "path": str(path),
-            "markdown": md, "messages": len(msgs), "wires": len(wires)}
+            "markdown": md, "messages": len(msgs), "wires": len(wires), "owner": owner}
 
 
 def resume_text(project="default", ref="", card=None):
-    """生成新会话开场提示语（复制即用）：读交接卡 → 上回廊 → 只做未完成项。"""
+    """生成新会话开场白（复制即用）：读接棒单 → 上回廊巡一遍 → 接着干未完成项。"""
     conn = connect()
     try:
         pid = _pid(conn, project)
@@ -563,48 +629,46 @@ def resume_text(project="default", ref="", card=None):
         conn.close()
     tid, thread = trow["task_id"], trow["thread"]
     tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
-    owner = tinfo.get("owner") or ""
-    if not owner or owner == "@agent":
-        # 兜底：未接单且最后消息发给 @all 时，从本线程历史消息里找第一个具名 Agent 收件人
-        conn = connect()
-        try:
-            for rr in conn.execute(
-                    "SELECT to_json FROM messages WHERE project_id=? AND thread=? ORDER BY id ASC",
-                    (pid, thread)).fetchall():
-                try:
-                    tos = json.loads(rr["to_json"] or "[]")
-                except Exception:
-                    tos = []
-                pick = [x for x in tos if x not in (RESERVED_HUMAN, "@all")]
-                if pick:
-                    owner = pick[0]
-                    break
-        finally:
-            conn.close()
-    if not owner:
-        owner = "@agent"
-    role = ""
-    if owner and owner != "@agent":
-        conn = connect()
-        try:
-            rr = conn.execute("SELECT role FROM room_members WHERE project_id=? AND agent=?",
-                              (pid, owner)).fetchone()
-            role = (rr["role"] if rr else "") or ""
-        finally:
-            conn.close()
+    conn = connect()
+    try:
+        owner, role = _thread_owner(conn, pid, thread, tinfo)
+    finally:
+        conn.close()
     default_card = _brief_default_path(prow, tid)
     card_path = card or (str(default_card) if default_card.exists()
-                         else "<交接卡路径：先运行 colon brief --thread $%s>" % tid)
+                         else "<接棒单路径：先运行 colon brief $%s>" % tid)
     who = owner + ("（职责：%s）" % role if role else "")
     lines = [
         "你是 %s（回廊「%s」房间），接续任务 $%s「%s」。" % (who, project, tid, thread),
-        "先读交接卡：%s" % card_path,
-        "然后按回廊规矩上回廊：./bin/colon --as %s --project %s whoami → poll → 读未读" % (owner, project),
-        "再按交接卡第 3 节「未完成 / 下一步」继续；办完在本线程回复并 ack。",
-        "硬约束见交接卡第 6 节；不要重复第 4 节里的已否决方案。",
+        "先读接棒单：%s" % card_path,
+        "然后上回廊巡一遍：./bin/colon --as %s --project %s whoami → poll → 读未读 → pending" % (owner, project),
+        "按接棒单说的接着做没完成的活；办完在本线程回一句并 ack。",
     ]
     return {"ok": True, "task_id": tid, "thread": thread, "owner": owner,
             "card_path": card_path, "text": "\n".join(lines) + "\n"}
+
+
+def task_handoff(project="default", ref=""):
+    """一键自动交接（WebUI 点「复制接棒话术」）：生成接棒单 + 记录换班基线（wire handoff）+ 返回可直接粘贴的开场白。
+    点这一下就把「距上次换班」归零，顶栏提示随即消失；下一次从此刻起重新累计。"""
+    conn = connect()
+    try:
+        pid = _pid(conn, project)
+        _active_or_raise(conn, pid)
+        _sync_task_meta(conn, pid)
+        trow = _resolve_task_ref(conn, pid, ref)
+        max_id = conn.execute(
+            "SELECT COALESCE(MAX(id),0) AS m FROM messages WHERE project_id=?", (pid,)).fetchone()["m"]
+        conn.commit()
+    finally:
+        conn.close()
+    tid, thread = trow["task_id"], trow["thread"]
+    br = generate_brief(project=project, ref="$%s" % tid)
+    wire_post(RESERVED_HUMAN, ["@all"], thread, "handoff", ref=br["path"],
+              note="一键换班：复制接棒话术", payload={"after_msg_id": max_id}, project=project)
+    rs = resume_text(project=project, ref="$%s" % tid, card=br["path"])
+    return {"ok": True, "task_id": tid, "thread": thread, "owner": rs["owner"],
+            "card_path": br["path"], "text": rs["text"]}
 
 
 # ---------------------------------------------------------------- 成员
@@ -1598,13 +1662,15 @@ def tasks(project="default", sort="latest"):
         out.sort(key=lambda x: (x.get("rank") or 0, x.get("task_id") or 0))
     else:
         out.sort(key=lambda x: (-_ts_key(x), -x.get("sort_id", 0)))
-    # 上下文体量提示（纯本地代理指标，不是模型 token）
-    for t in out:
-        sz = t["size"]
-        lvl = "yellow" if (sz["messages"] > CTX_THREAD_MSGS or sz["chars"] > CTX_THREAD_CHARS) else "ok"
-        t["context"] = {"level": lvl, "label": CTX_LABELS[lvl]}
+    # 换班提醒：任务按「该线程自上次换班后新增」，房间按「自上次换班后新增」——点一次复制就归零
     conn = connect()
     try:
+        for t in out:
+            after, base_ts = _handoff_baseline(conn, pid, t["thread"])
+            sh = _count_since(t["messages"], after, base_ts)
+            t["since_handoff"] = sh
+            lvl = "yellow" if (sh["messages"] > CTX_THREAD_MSGS or sh["chars"] > CTX_THREAD_CHARS) else "ok"
+            t["context"] = {"level": lvl, "label": CTX_LABELS[lvl], "since_handoff": sh}
         since = _room_since_handoff(conn, pid)
     finally:
         conn.close()
