@@ -222,6 +222,28 @@
   .task.st-review::before{background:var(--accent-2)}
   .task.st-done{opacity:.72}
   .task.st-done::before{background:var(--line-strong)}
+  .task.dragging{opacity:.45}
+  .task.drop-before{box-shadow:0 -3px 0 0 var(--accent),0 4px 14px rgba(16,26,24,.05)}
+  .task.drop-after{box-shadow:0 3px 0 0 var(--accent),0 4px 14px rgba(16,26,24,.05)}
+  .task-drag{cursor:grab;color:var(--faint);font-size:14px;line-height:1;user-select:none;padding:2px 1px;flex-shrink:0}
+  .task-drag:active{cursor:grabbing}
+  .task-drag:hover{color:var(--accent-2)}
+  .t-num{font-family:var(--mono);font-size:11px;color:var(--accent-2);background:var(--accent-soft);border:1px solid transparent;border-radius:6px;padding:1px 6px;cursor:copy;white-space:nowrap;font-weight:600}
+  .t-num:hover{border-color:var(--accent)}
+  .t-prio{font-family:var(--mono);font-size:10.5px;font-weight:700;border-radius:6px;padding:1px 6px;border:1px solid transparent;cursor:pointer;white-space:nowrap;line-height:1.55}
+  .t-prio.prio-P0{background:var(--danger-soft);color:var(--danger)}
+  .t-prio.prio-P1{background:var(--sand-soft);color:var(--sand-ink)}
+  .t-prio.prio-P2{background:var(--surface);color:var(--muted)}
+  .t-prio.prio-P3{background:#fff;color:var(--faint);border-color:var(--line)}
+  .t-prio:hover{border-color:currentColor}
+  .prio-pop{position:fixed;z-index:70;background:#fff;border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 10px 28px rgba(16,26,24,.16);padding:6px;min-width:168px}
+  .prio-pop .pp-head{font-size:11px;color:var(--faint);padding:4px 7px 6px}
+  .prio-pop .pp-item{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;border-radius:7px;padding:6px 7px;text-align:left;cursor:pointer}
+  .prio-pop .pp-item:hover{background:var(--surface)}
+  .prio-pop .pp-item.on{background:var(--accent-soft)}
+  .prio-pop .pp-item b{font-family:var(--mono);font-size:11px}
+  .prio-pop .pp-item span{font-size:12px;color:var(--muted)}
+  .prio-pop .pp-item.on span{color:var(--accent-2)}
   .t-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   .pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
   .pill.waiting{background:var(--sand);color:#fff}
@@ -354,10 +376,16 @@
   .wakehint.off{background:linear-gradient(90deg,var(--sand-soft),#fff 55%);border-color:#F0C79B}
   .wakehint.off .wk-tag{background:var(--sand);color:#fff}
   .wakehint .wk-state{margin-left:auto;font-size:11px;color:var(--faint);white-space:nowrap}
-  .board-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+  .board-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
   .board-bar .bb-t{font-size:13.5px;font-weight:600;color:var(--ink)}
   .board-bar .bb-s{font-size:12px;color:var(--faint)}
   .board-bar .btn{margin-left:auto;height:34px;padding:0 14px;font-size:12.5px}
+  .sort-seg{display:inline-flex;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px}
+  .sort-seg button{border:0;background:transparent;border-radius:999px;padding:4px 10px;font-size:11.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .sort-seg button:hover{color:var(--ink)}
+  .sort-seg button.on{background:#fff;color:var(--accent-2);font-weight:600;box-shadow:0 1px 3px rgba(16,26,24,.08)}
+  .sort-tip{display:none;align-items:center;gap:6px;margin:-4px 0 10px;font-size:11.5px;color:var(--muted)}
+  .sort-tip.on{display:flex}
   .viewhint{font-size:12px;color:var(--faint);margin:-6px 0 12px;display:flex;align-items:center;gap:6px}
   .viewhint b{color:var(--muted);font-weight:600}
   .done-fold{margin:4px 0 10px}
@@ -379,8 +407,11 @@
   .m .askstate{font-size:10px;border-radius:999px;padding:0 6px;background:var(--sand-soft);color:var(--sand-ink)}
   .m .askstate.ok{background:var(--surface);color:var(--faint)}
   .dispatch-modal textarea{width:100%}
-  .dispatch-modal #dmTitle{min-height:76px;resize:vertical;line-height:1.6}
-  .dispatch-modal #dmDetail{min-height:54px;resize:vertical}
+  .dispatch-modal input#dmTitle{width:100%;height:42px;padding:0 13px;font-size:14px;line-height:1.4}
+  .dispatch-modal #dmDetail{min-height:64px;resize:vertical}
+  .dispatch-modal .dm-count{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-left:auto}
+  .dispatch-modal .dm-count.near{color:var(--sand-ink);font-weight:600}
+  .dispatch-modal .dm-count.over{color:var(--danger);font-weight:700}
   .dispatch-modal .dm-row{display:flex;gap:8px;align-items:center}
   .dispatch-modal .dm-row select{flex:1;height:38px}
   .dispatch-modal .dm-err{color:var(--danger);font-size:12px;margin-top:4px;min-height:0}
@@ -494,9 +525,15 @@
         <div id="tasksPane">
           <div class="board-bar">
             <span class="bb-t">任务看板</span><span class="bb-s">派发任务、跟踪状态、确认结项</span>
+            <div class="sort-seg" id="sortSeg" role="group" aria-label="任务排序方式">
+              <button type="button" data-sort="latest" title="按最近动态时间倒序">最新动态</button>
+              <button type="button" data-sort="priority" title="按 P0 到 P3，再按最近动态">优先级</button>
+              <button type="button" data-sort="manual" title="按手动顺序排列，可拖拽调整">手动排序</button>
+            </div>
             <button class="btn primary" id="btnNewTask">＋ 派发任务</button>
           </div>
           <div class="viewhint">看板只跟踪「任务」；日常对话与回复请用底部输入框，统一写入 <b>房间记录</b>。</div>
+          <div class="sort-tip" id="sortTip"></div>
           <div id="tasks"></div>
         </div>
 
@@ -552,6 +589,14 @@ const STATUS_UI = {
   done:    {pill:'已完成', icon:'✓'}
 };
 const KIND_CN = {say:'', ask:'提问', handoff:'交接', blocker:'阻塞'};
+const PRIO_UI = {
+  P0: {label:'紧急', desc:'马上处理，插队优先'},
+  P1: {label:'高', desc:'优先于普通任务'},
+  P2: {label:'普通', desc:'默认优先级'},
+  P3: {label:'低', desc:'有空再排期'}
+};
+const PRIO_KEYS = ['P0','P1','P2','P3'];
+const SORT_UI = {latest:'最新动态', priority:'优先级', manual:'手动排序'};
 
 const state = {
   project: new URLSearchParams(location.search).get('project') || localStorage.getItem('colon.project') || 'default',
@@ -565,12 +610,33 @@ const state = {
   taskRefs: {},
   mpOpen: false,
   pending: null,
-  repo: '', showDone: false, threadFilter: null, replyMsgId: null, msgDrafts: {}
+  repo: '', showDone: false, threadFilter: null, replyMsgId: null, msgDrafts: {},
+  sortMode: 'latest'
 };
+function getSortMode(project){
+  try { const v = localStorage.getItem('colon.sort.' + project); return (v && SORT_UI[v]) ? v : 'latest'; }
+  catch(_) { return 'latest'; }
+}
+function setSortMode(mode){
+  if (!SORT_UI[mode]) return;
+  state.sortMode = mode;
+  try { localStorage.setItem('colon.sort.' + state.project, mode); } catch(_) {}
+  closePrioPop();
+  loadAll(true);
+}
 
 async function api(path, opt){ const r = await fetch(path, opt); return r.json(); }
 function post(path, payload){ return api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)}); }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1900); }
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch(_) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false;
+    try { ok = document.execCommand('copy'); } catch(__) {}
+    ta.remove(); return ok;
+  }
+}
 function isHall(){ return state.project === 'default'; }
 
 /* ---------- 房间 / 成员 ---------- */
@@ -581,6 +647,7 @@ function setProject(key, pending){
   state.filter = 'all'; state.tab = 'tasks'; state.expanded.clear(); state.sig = '';
   state.messages = []; state.msgLimit = 50; state.mentions.clear(); state.refs = []; state.taskRefs = {}; state.mpOpen = false;
   state.showDone = false; state.threadFilter = null; state.replyMsgId = null; state.msgDrafts = {};
+  state.sortMode = getSortMode(key); closePrioPop();
   $('#cInput').value = ''; renderPrefs(); renderMention(); closeMention();
   loadAll(true);
 }
@@ -700,8 +767,9 @@ async function loadRoomData(){
   if (isHall()) { state.room = null; return; }
   state.room = await api('/api/room?key=' + encodeURIComponent(state.project));
   if (state.room.error) { setProject('default'); return; }
-  const d = await api('/api/tasks?project=' + encodeURIComponent(state.project));
-  if (!d.error) { state.data = d; d.tasks.forEach(t => { if (t.status === 'waiting') state.expanded.add(t.thread); }); }
+  const sort = SORT_UI[state.sortMode] ? state.sortMode : 'latest';
+  const d = await api('/api/tasks?project=' + encodeURIComponent(state.project) + '&sort=' + encodeURIComponent(sort));
+  if (!d.error) { state.data = d; state.sortMode = d.sort || sort; d.tasks.forEach(t => { if (t.status === 'waiting') state.expanded.add(t.thread); }); }
   const m = await api('/api/messages?project=' + encodeURIComponent(state.project) + '&limit=' + state.msgLimit);
   if (!m.error) { state.messages = m.items || []; state.msgTotal = m.total || 0; state.hasMore = !!m.has_more; }
 }
@@ -719,6 +787,81 @@ function renderStats(){
   });
   $('#cntTasks').textContent = state.data.tasks.length;
   $('#cntMsgs').textContent = state.msgTotal;
+}
+
+/* ---------- 排序 / 优先级 / 手动拖拽 ---------- */
+function renderSortUi(){
+  const seg = $('#sortSeg'); if (!seg) return;
+  seg.querySelectorAll('button[data-sort]').forEach(b => b.classList.toggle('on', b.dataset.sort === state.sortMode));
+  const tip = $('#sortTip'); if (!tip) return;
+  if (state.sortMode === 'manual') {
+    tip.classList.add('on');
+    tip.innerHTML = state.filter === 'all'
+      ? '<span>手动排序：拖动卡片左上角 ⠿ 可调整进行中任务顺序，松手自动保存；已完成任务固定在底部。</span>'
+      : '<span>手动排序：切回「全部任务」后可拖拽调整顺序；当前可按状态筛选查看。</span>';
+  } else if (state.sortMode === 'priority') {
+    tip.classList.add('on');
+    tip.innerHTML = '<span>优先级排序：P0 紧急 → P1 高 → P2 普通 → P3 低，同级按最新动态倒序。</span>';
+  } else {
+    tip.classList.remove('on'); tip.innerHTML = '';
+  }
+}
+async function saveTaskMeta(task, patch){
+  if (!task) return false;
+  const ref = task.task_id ? ('$' + task.task_id) : task.thread;
+  const payload = Object.assign({project: state.project, ref, expected_version: task.version, actor: '@human'}, patch);
+  const r = await post('/api/task/meta', payload);
+  if (r.error) {
+    toast('保存失败：' + r.error + (r.hint ? '（' + r.hint + '）' : ''));
+    closePrioPop(); await loadAll(true); return false;
+  }
+  const msg = patch.priority ? ('优先级已设为 ' + patch.priority + ' ' + (PRIO_UI[patch.priority] ? PRIO_UI[patch.priority].label : '')) : '排序已保存';
+  closePrioPop(); toast(msg); await loadAll(true); return true;
+}
+function closePrioPop(){ document.querySelectorAll('#prioPop').forEach(x => x.remove()); }
+function openPrioPop(el, task){
+  closePrioPop();
+  const cur = PRIO_UI[task.priority] ? task.priority : 'P2';
+  const pop = document.createElement('div'); pop.id = 'prioPop'; pop.className = 'prio-pop';
+  pop.innerHTML = `<div class="pp-head">设置优先级 · ${task.task_id ? '$' + task.task_id : esc(task.title)}</div>` +
+    PRIO_KEYS.map(p => `<button type="button" class="pp-item ${p === cur ? 'on' : ''}" data-p="${p}"><b>${p}</b><span>${PRIO_UI[p].label} · ${PRIO_UI[p].desc}</span></button>`).join('');
+  document.body.appendChild(pop);
+  const r = el.getBoundingClientRect(), pw = pop.offsetWidth || 220, ph = pop.offsetHeight || 180;
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8)) + 'px';
+  let top = r.bottom + 6;
+  if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+  pop.style.top = top + 'px';
+  pop.querySelectorAll('.pp-item').forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const p = b.dataset.p;
+    closePrioPop();
+    if (p !== cur) await saveTaskMeta(task, {priority: p});
+  });
+}
+async function moveTaskRank(srcThread, tgtThread, after){
+  if (!state.data) return;
+  const all = state.data.tasks.slice();
+  const active = all.filter(t => t.status !== 'done');
+  const done = all.filter(t => t.status === 'done');
+  const si = active.findIndex(t => t.thread === srcThread); if (si < 0) return;
+  const moved = active[si];
+  active.splice(si, 1);
+  const ti = active.findIndex(t => t.thread === tgtThread); if (ti < 0) return;
+  active.splice(ti + (after ? 1 : 0), 0, moved);
+  const full = active.concat(done);
+  const idx = full.findIndex(t => t.thread === srcThread);
+  const prev = full[idx - 1], next = full[idx + 1];
+  let newRank;
+  if (prev && next) {
+    newRank = Math.round((Number(prev.rank) + Number(next.rank)) / 2);
+    if (!(newRank > Number(prev.rank) && newRank < Number(next.rank))) {
+      toast('排序间隙不足，请刷新后再试'); await loadAll(true); return;
+    }
+  } else if (next) newRank = Number(next.rank) - 1000;
+  else if (prev) newRank = Number(prev.rank) + 1000;
+  else newRank = 1000;
+  if (Number(newRank) === Number(moved.rank)) return;
+  await saveTaskMeta(moved, {rank: newRank});
 }
 
 function refsHtml(refs){
@@ -808,6 +951,12 @@ function taskHtml(t){
   const owner = t.owner ? `<span class="t-owner">${esc(t.owner)}</span>` : '';
   const overdue = t.overdue ? `<span class="overdue">⏰ 超过 15 分钟没人接单</span>` : '';
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
+  const prio = PRIO_UI[t.priority] ? t.priority : 'P2';
+  const tid = t.task_id ? '$' + t.task_id : '';
+  const canDrag = state.sortMode === 'manual' && state.filter === 'all' && t.status !== 'done';
+  const dragHandle = canDrag ? `<span class="task-drag" draggable="true" title="拖动调整手动顺序（松手自动保存）" aria-label="拖动排序">⠿</span>` : '';
+  const numBadge = tid ? `<span class="t-num" data-copy-task="${t.task_id}" title="点击复制任务号 ${tid}">${tid}</span>` : '';
+  const prioBadge = `<button type="button" class="t-prio prio-${prio}" data-prio-task="${esc(t.thread)}" title="点击修改优先级（当前 ${prio} ${PRIO_UI[prio].label}）">${prio} ${esc(PRIO_UI[prio].label)}</button>`;
   const detail = open ? `<div class="t-detail">
       ${taskRefsHtml(t.thread)}
       <div class="reply">
@@ -818,8 +967,8 @@ function taskHtml(t){
       ${msgs ? `<div class="blk">${msgs}</div>` : '<div class="blk" style="font-size:12px;color:var(--faint)">暂无对话记录，仅同步到机面协同信号。</div>'}
       ${wires ? `<div class="blk"><h4>机面信号 · Agent 协同轨迹（已自动归并）</h4>${wires}</div>` : ''}
     </div>` : '';
-  return `<article class="task st-${t.status}" data-thread="${esc(t.thread)}">
-    <div class="t-head"><span class="pill ${t.status}">${ui.icon} ${ui.pill}</span>
+  return `<article class="task st-${t.status}" data-thread="${esc(t.thread)}"${canDrag ? ' data-drag="1"' : ''}>
+    <div class="t-head">${dragHandle}<span class="pill ${t.status}">${ui.icon} ${ui.pill}</span>${numBadge}${prioBadge}
       <h3 title="${esc(t.title)}">${esc(t.title)}</h3>${owner}<span class="t-time">${esc(fmtTime(t.latest_ts))}</span></div>
     <p class="t-next">${esc(t.next)} ${overdue}</p>
     <div class="t-latest">${t.latest_text ? '最近动态：' + esc(t.latest_text) : ''} ${wirechip}</div>
@@ -828,13 +977,14 @@ function taskHtml(t){
 
 function render(force){
   if (!state.data) return;
-  const sig = JSON.stringify([state.data.stats, state.data.tasks.map(t => [t.thread, t.status, t.latest_ts, t.msg_count, t.wire_count]),
+  const sig = JSON.stringify([state.data.stats, state.sortMode, state.filter,
+                              state.data.tasks.map(t => [t.thread, t.status, t.latest_ts, t.msg_count, t.wire_count, t.task_id, t.priority, t.rank, t.version]),
                               state.room && state.room.watcher, (state.room && state.room.members || []).map(m => [m.agent, m.role])]);
   const typing = document.activeElement && ['TEXTAREA','INPUT'].includes(document.activeElement.tagName);
-  if (!force && sig === state.sig && typing) { renderStats(); return; }
-  if (!force && sig === state.sig) { renderStats(); renderMsgs(); return; }
+  if (!force && sig === state.sig && typing) { renderStats(); renderSortUi(); return; }
+  if (!force && sig === state.sig) { renderStats(); renderSortUi(); renderMsgs(); return; }
   state.sig = sig;
-  renderStats(); renderRoomHeader(); renderWatcher(); renderMsgs();
+  renderStats(); renderSortUi(); renderRoomHeader(); renderWatcher(); renderMsgs();
   const all = state.data.tasks;
   let html;
   if (!all.length) {
@@ -1037,7 +1187,7 @@ async function sendMessage(){
 function openModal(html){ $('#modal').innerHTML = html; $('#modalMask').classList.add('show'); }
 function closeModal(){ $('#modalMask').classList.remove('show'); $('#modal').innerHTML = ''; }
 $('#modalMask').onclick = e => { if (e.target === $('#modalMask')) closeModal(); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeMention(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeMention(); closePrioPop(); } });
 
 function slugifyKey(s){
   return String(s || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\u4e00-\u9fa5\-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
@@ -1163,6 +1313,23 @@ function openInvite(){
 
 /* ---------- 事件（委托） ---------- */
 document.addEventListener('click', async e => {
+  if (e.target.closest && !e.target.closest('#prioPop') && !e.target.closest('[data-prio-task]')) closePrioPop();
+  const cp = e.target.closest('[data-copy-task]');
+  if (cp) {
+    e.preventDefault();
+    const v = '$' + cp.dataset.copyTask;
+    const ok = await copyText(v);
+    toast(ok ? '已复制任务号 ' + v : '复制失败，请手动复制 ' + v);
+    return;
+  }
+  const pb = e.target.closest('[data-prio-task]');
+  if (pb) {
+    e.stopPropagation();
+    const pth = pb.dataset.prioTask;
+    const pt = (state.data && state.data.tasks || []).find(t => t.thread === pth);
+    if (pt) { if (document.querySelector('#prioPop')) closePrioPop(); else openPrioPop(pb, pt); }
+    return;
+  }
   const trm = e.target.closest('[data-rmtask]');
   if (trm) {
     const th = trm.dataset.thread;
@@ -1286,30 +1453,40 @@ function openTaskModal(){
   state.dmTo = new Set();
   openModal(`<div class="mh"><h3>派发任务</h3><button class="mx" onclick="closeModal()">×</button></div>
     <div class="mb dispatch-modal">
-      <div class="field"><label>任务内容 *（支持多行长文本）</label>
-        <textarea id="dmTitle" placeholder="用一句话或多行写清：要做什么、目标结果、验收标准…">${esc(state.taskDraftTitle || '')}</textarea>
-        <div class="fh">任务会以提问（ask）写入房间记录，并在任务看板生成可跟踪卡片；正文支持多行，不再限制短标题。</div>
+      <div class="field"><label>任务标题 *（短标题，最多 24 字）</label>
+        <input type="text" id="dmTitle" maxlength="24" placeholder="例如：官网首屏文案定稿" value="${esc(state.taskDraftTitle || '')}">
+        <div class="fh" style="display:flex;align-items:center;gap:8px"><span>标题只写一句话，作为任务名和任务号显示名；目标、验收标准、参考文件等写进下方说明。</span><span class="dm-count" id="dmTitleCount"></span></div>
       </div>
       <div class="field"><label>指派成员 *（可多选，默认全员）</label>
         <div class="dm-pick" id="dmPick"></div>
         <div class="dm-selected">指派给：<b id="dmToHint">@all</b>　·　点击成员可多选 / 取消；选「全员 @all」发给所有成员</div>
         <div class="fh">仅可选择已加入本房间的成员；没有成员时请先点右上角「邀请 Agent 加入」。</div>
       </div>
-      <div class="field"><label>补充说明（可选）</label>
-        <textarea id="dmDetail" placeholder="背景、参考文件路径、约束条件…">${esc(state.taskDraftDetail || '')}</textarea>
+      <div class="field"><label>任务说明（可选）</label>
+        <textarea id="dmDetail" placeholder="写清目标结果、验收标准、背景、参考文件路径或约束条件…">${esc(state.taskDraftDetail || '')}</textarea>
       </div>
       <div class="dm-err" id="dmErr"></div>
     </div>
     <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button>
       <button class="btn primary" id="dmSend">发布任务</button></div>`);
   dmRenderPick();
-  $('#dmTitle').focus();
+  const dmTitle = $('#dmTitle');
+  const updateCount = () => {
+    const n = dmTitle.value.trim().length, c = $('#dmTitleCount');
+    c.textContent = n + '/24';
+    c.classList.toggle('near', n >= 20 && n <= 24);
+    c.classList.toggle('over', n > 24);
+  };
+  dmTitle.addEventListener('input', updateCount);
+  updateCount();
+  dmTitle.focus();
   $('#dmSend').onclick = async () => {
-    const title = $('#dmTitle').value.trim();
+    const title = dmTitle.value.trim();
     const sel = state.dmTo || new Set();
     const to = sel.size ? [...sel] : '@all';
     const err = $('#dmErr'); err.textContent = '';
-    if (!title) { err.textContent = '请先填写任务内容'; $('#dmTitle').focus(); return; }
+    if (!title) { err.textContent = '请先填写任务标题'; dmTitle.focus(); return; }
+    if (title.replace(/\s+/g, ' ').length > 24) { err.textContent = '任务标题最多 24 字，请把补充内容写进下方「任务说明」'; dmTitle.focus(); return; }
     if (!members.length) { err.textContent = '当前房间暂无成员，请先点右上角「邀请 Agent 加入」让 Agent 接入'; return; }
     state.taskDraftTitle = title; state.taskDraftDetail = $('#dmDetail').value;
     $('#dmSend').disabled = true;
@@ -1318,11 +1495,51 @@ function openTaskModal(){
     if (r.error) { err.textContent = r.error + (r.hint ? '：' + r.hint : ''); return; }
     state.taskDraftTitle = ''; state.taskDraftDetail = '';
     closeModal(); state.filter = 'all'; state.tab = 'tasks';
-    toast('已派给 ' + (Array.isArray(to) ? to.join(' ') : to) + '，等待成员接单');
     await loadAll(true);
+    const nt = (state.data && state.data.tasks || []).find(x => x.thread === (r.thread || title));
+    toast('已派给 ' + (Array.isArray(to) ? to.join(' ') : to) + (nt && nt.task_id ? '，任务 $' + nt.task_id : '') + '，等待成员接单');
   };
 }
 $('#btnNewTask').onclick = () => { if (state.room) openTaskModal(); };
+$('#sortSeg').querySelectorAll('button[data-sort]').forEach(b => b.onclick = () => {
+  if (state.sortMode !== b.dataset.sort) setSortMode(b.dataset.sort);
+});
+
+/* 手动排序：拖动卡片左上角把手，松手保存 rank（带 version 防冲突） */
+let taskDrag = null;
+function clearTaskDragMarks(){
+  document.querySelectorAll('.task.dragging,.task.drop-before,.task.drop-after').forEach(el => el.classList.remove('dragging','drop-before','drop-after'));
+}
+document.addEventListener('dragstart', e => {
+  const h = e.target.closest && e.target.closest('.task-drag'); if (!h) return;
+  const card = h.closest('.task[data-drag="1"]'); if (!card) return;
+  taskDrag = {thread: card.dataset.thread};
+  card.classList.add('dragging');
+  if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', card.dataset.thread); } catch(_) {} }
+});
+document.addEventListener('dragover', e => {
+  if (!taskDrag) return;
+  const card = e.target.closest && e.target.closest('#tasks .task[data-drag="1"]');
+  if (!card || card.dataset.thread === taskDrag.thread) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  const r = card.getBoundingClientRect();
+  const before = e.clientY < r.top + r.height / 2;
+  document.querySelectorAll('.task.drop-before,.task.drop-after').forEach(x => x.classList.remove('drop-before','drop-after'));
+  card.classList.add(before ? 'drop-before' : 'drop-after');
+});
+document.addEventListener('drop', async e => {
+  if (!taskDrag) return;
+  const card = e.target.closest && e.target.closest('#tasks .task[data-drag="1"]');
+  if (!card) return;
+  e.preventDefault();
+  const src = taskDrag.thread, tgt = card.dataset.thread;
+  const after = card.classList.contains('drop-after');
+  taskDrag = null; clearTaskDragMarks();
+  if (src === tgt) return;
+  await moveTaskRank(src, tgt, after);
+});
+document.addEventListener('dragend', () => { taskDrag = null; clearTaskDragMarks(); });
 
 /* 顶栏 / 页签 / 设置 */
 function toggleAside(force){
