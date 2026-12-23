@@ -223,6 +223,14 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(t["status"], "doing")  # 重新唤起后回到进行中
         self.assertEqual(t["owner"], "@bob")
 
+    def test_dispatch_to_multiple_and_all(self):
+        r = core.dispatch_human("多人协作任务", ["@alice", "@bob"], project="p1")
+        ms = [x for x in core.messages(project="p1") if x["thread"] == r["thread"]]
+        self.assertEqual(ms[-1]["to"], ["@alice", "@bob"])
+        r2 = core.dispatch_human("全员任务", "@all", project="p1")
+        ms2 = [x for x in core.messages(project="p1") if x["thread"] == r2["thread"]]
+        self.assertEqual(ms2[-1]["to"], ["@all"])
+
     def test_waiting_on_human_and_resolve_thread(self):
         core.send("@bob", "@human", "两个方案选哪个？见 方案.md:12", kind="ask", thread="选方案", project="p1")
         t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "选方案"][0]
