@@ -35,7 +35,7 @@ def _to_label(to):
     """消息收件人展示：空收件人代表公共信息。"""
     return " ".join(to or []) or "公共信息"
 
-def _http(method, path, payload=None, timeout=15):
+def _http(method, path, payload=None, timeout=15, quiet=False):
     url = HUB + path
     data = None
     headers = {}
@@ -52,8 +52,11 @@ def _http(method, path, payload=None, timeout=15):
         except Exception:
             body = {"error": "HTTP %s" % e.code}
         return {"__http_error__": e.code, **body}
-    except urllib.error.URLError as e:
-        print("✗ 连不上回廊服务（%s）：%s" % (HUB, e.reason), file=sys.stderr)
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        if quiet:
+            # 给 watcher 用：服务暂时不在（重启 / 停服）不退出，交给调用方等下一轮
+            return {"__down__": True, "reason": str(getattr(e, "reason", e))}
+        print("✗ 连不上回廊服务（%s）：%s" % (HUB, getattr(e, "reason", e)), file=sys.stderr)
         print("  先在仓库目录执行：./bin/colon up", file=sys.stderr)
         raise SystemExit(3)
 
@@ -661,15 +664,24 @@ def cmd_watch(args):
         print("watcher 已挂上：%s @ %s，每 %d 秒看一次（%s）" %
               (proj, who, interval, "见 @ 消息即退出唤醒" if wake_once else "Ctrl-C 停"), flush=True)
         while True:
-            room = _room_brief(args, proj)
-            if room is None:
+            room = _http("GET", "/api/room?key=" + urllib.parse.quote(proj), quiet=True)
+            if isinstance(room, dict) and room.get("__down__"):
+                # 服务重启 / 停服：watcher 不退，等下一轮再接上（否则每次重启都得重新挂）
+                print("[%s] 服务暂时不在（%s），watcher 继续等。"
+                      % (time.strftime("%H:%M:%S"), room.get("reason") or "连不上"), flush=True)
+                time.sleep(interval)
+                continue
+            if not (isinstance(room, dict) and room.get("key")):
                 print("✗ 房间不存在，watcher 退出", file=sys.stderr)
                 return
             if not room.get("watcher"):
                 print("watcher 已关（房间开关为关），退出。", flush=True)
                 return
             q = urllib.parse.urlencode({"agent": who, "project": proj})
-            d = _http("GET", "/api/peek?" + q)
+            d = _http("GET", "/api/peek?" + q, quiet=True)
+            if isinstance(d, dict) and d.get("__down__"):
+                time.sleep(interval)
+                continue
             n = int(d.get("new") or 0) if isinstance(d, dict) else 0
             if wake_once:
                 if n > 0:
