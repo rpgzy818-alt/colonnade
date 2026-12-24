@@ -639,7 +639,6 @@ def resume_text(project="default", ref="", card=None):
     default_card = _brief_default_path(prow, tid)
     card_path = card or (str(default_card) if default_card.exists()
                          else "<接棒单路径：先运行 colon brief $%s>" % tid)
-    who = owner + ("（职责：%s）" % role if role else "")
     lines = [
         "你在回廊「%s」房间，接续任务 $%s「%s」。谁要新开会话都可以粘这段话，粘的人就是接棒人。" % (project, tid, thread),
         "第一件事先跑这条命令（到场认领 + 重置换班基线）：./bin/colon --project %s take $%s" % (project, tid),
@@ -647,8 +646,6 @@ def resume_text(project="default", ref="", card=None):
         "先读接棒单：%s" % card_path,
         "然后按它的提示上回廊巡一遍：whoami → poll → 读未读 → pending，接着做没完成的活；办完在本线程回一句并 ack。",
     ]
-    if owner:
-        lines.append("原来在这件事上的是 %s，需要对齐时直接在房间 @对方。" % who)
     return {"ok": True, "task_id": tid, "thread": thread, "owner": owner,
             "card_path": card_path, "text": "\n".join(lines) + "\n"}
 

@@ -586,7 +586,7 @@ class ColonnadeTest(unittest.TestCase):
             self.assertNotIn("wire handoff", md)
             rs = core.resume_text("p1", "$%d" % tid, card=out)
             self.assertIn("谁要新开会话都可以粘这段话", rs["text"])
-            self.assertIn("原来在这件事上的是 @bob", rs["text"])
+            self.assertNotIn("@bob", rs["text"])   # 开场白不带指定对象，负责人只写进接棒单
             self.assertIn(out, rs["text"])
             self.assertIn("读接棒单", rs["text"])
             self.assertIn("take $%d" % tid, rs["text"])
