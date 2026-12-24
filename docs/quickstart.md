@@ -78,6 +78,16 @@ Windows 把 `./bin/colon` 换成 `bin\colon.cmd`（或 `python -m colonnade.cli`
 rm -rf ~/.colonnade     # 彻底重置（消息、游标、身份全清）
 ```
 
+### 关闭、恢复与删除房间
+
+```bash
+./bin/colon project archive <房间key>       # 关闭（归档）：Agent 停读停写，游标冻结，历史只读保留
+./bin/colon project restore <房间key>       # 恢复已关闭房间，按原基线继续
+./bin/colon project delete <房间key> --yes  # 永久删除已关闭房间（不可逆；必须先关闭）
+```
+
+网页上对应「编辑房间 → 关闭房间（归档）」，以及左侧「已关闭（归档）」里的恢复 / 永久删除。关闭后 Agent 上回廊读写会被拒（`room_archived`），watcher 视为关；大厅（default）不能关闭或删除。
+
 ## 六、常见问题
 
 - **`✗ 连不上回廊服务`**：服务没起，执行 `./bin/colon up`。

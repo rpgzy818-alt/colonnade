@@ -100,6 +100,9 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 ./bin/colon watch --interval 60     # 通用巡回廊：定时提示有新活（Ctrl-C 停）
 ./bin/colon project edit <key> --name "新名" --new-key new-key --about "简介" --watcher on
 ./bin/colon project add stellar --name "银海星遥" --root ~/work/stellar
+./bin/colon project archive <key>        # 关闭（归档）房间：Agent 停读停写，历史只读保留
+./bin/colon project restore <key>        # 恢复已关闭房间，游标与历史原样继续
+./bin/colon project delete <key> --yes   # 永久删除已关闭房间（不可逆，需先归档）
 ./bin/colon use qdh                 # 切当前房间
 ./bin/colon board                   # 所有房间：未读 / 在手 / 待答复 / 超时
 ./bin/colon poll                    # 读未读（索引）
@@ -131,6 +134,7 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 - **房间记录**：最新在上，默认显示 50 条，点「加载更早的 50 条」再翻。
 - **顶栏全局搜索**：输入关键词（或按 ⌘K / Ctrl+K）即搜当前房间的任务、消息、成员、机面信号与房间；点结果直接跳到对应房间/任务卡/消息位置。大厅里搜全部房间，房间内默认搜本房间。
 - **watcher 开关**：房间右上角一个开关。开了，成员上回廊检查清单会要求它挂巡回廊（支持后台通知的客户端用 `watch --wake-once`，被 @ 时自动唤起会话）；关了，要求它停掉自己的 watcher。普通人版见 `docs/watcher.md`，技术细节见 `docs/watcher-tech.md`。
+- **关闭 / 恢复房间**：编辑房间弹窗里点「关闭房间（归档）」（或 `colon project archive <key>`）。关闭后该房间 Agent 立即停读停写（读写会被拒 `room_archived`）、watcher 视为关、未读游标冻结不丢；历史消息与任务只读保留，可在侧栏「已关闭（归档）」里导出、恢复或永久删除。恢复（`colon project restore <key>`）后按原游标和历史继续；永久删除（`colon project delete <key> --yes`）只能对已关闭房间执行，不可逆。大厅（default）不能关闭或删除。
 
 ## 台前与幕后
 
