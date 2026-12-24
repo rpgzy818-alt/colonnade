@@ -1,23 +1,20 @@
 #!/usr/bin/env bash
 # 回廊 Colonnade 官网：把 __SITE__ / __SIGNIN__ 占位域名替换成真实域名，并做残留与链接校验。
-# 用法：./scripts/set-site.sh https://colonnade.example.com [https://signin.example.com] [https://github.com/<owner>/colonnade]
+# 用法：./scripts/set-site.sh [https://colonnade.stellmera.com] [https://signin.stellmera.com] [https://github.com/rpgzy818-alt/colonnade]
 # 说明：替换不可逆，请在副本（dist/site-colonnade）或干净工作区里执行；换域名时重跑即可。
+# 三个参数都可省略：默认就是官方域名与官方仓库（改域名/换 fork 时才需要显式传）。
 set -euo pipefail
 
-SITE="${1:-}"
-if [ -z "$SITE" ]; then
-  echo "用法：./scripts/set-site.sh https://colonnade.example.com [https://signin.example.com] [https://github.com/<owner>/colonnade]" >&2
-  exit 1
-fi
+SITE="${1:-https://colonnade.stellmera.com}"
 case "$SITE" in
   http://*|https://*) ;;
-  *) echo "域名需带协议，例如 https://colonnade.example.com" >&2; exit 1 ;;
+  *) echo "域名需带协议，例如 https://colonnade.stellmera.com" >&2; exit 1 ;;
 esac
 SITE="${SITE%/}"
 
 # 签到会（同级子产品）域：不给就按站点第一段换成 signin 推导
 # colonnade.example.com -> signin.example.com
-SIGNIN="${2:-}"
+SIGNIN="${2:-https://signin.stellmera.com}"
 if [ -z "$SIGNIN" ]; then
   _scheme="${SITE%%://*}"
   _host="${SITE#*://}"
@@ -33,7 +30,7 @@ else
 fi
 
 # GitHub 仓库地址（可选第三个参数或环境变量 GITHUB_URL）：把页内 https://github.com/ 占位换成真实仓库
-GITHUB="${3:-${GITHUB_URL:-}}"
+GITHUB="${3:-${GITHUB_URL:-https://github.com/rpgzy818-alt/colonnade}}"
 if [ -n "$GITHUB" ]; then
   case "$GITHUB" in
     http://*|https://*) ;;

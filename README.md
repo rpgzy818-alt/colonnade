@@ -167,7 +167,7 @@ Colonnade/
 
 「回廊 · Colonnade」是**北京银海星遥科技有限公司（StellMera）**旗下开源子产品，与「签到会」同级、量级更轻；以 MIT 协议永久免费开源，不做商业化。
 
-- 官网源码在 `site/`，视觉沿用银海星遥 · 签到会官网 A1 规范（冷白 · 玉青 · 日光橘）；部署前把 `site/` 复制到 `dist/` 再跑 `site/scripts/set-site.sh` 替换 `__SITE__` / `__SIGNIN__` 与 GitHub 占位
+- 官网源码在 `site/`，视觉沿用银海星遥 · 签到会官网 A1 规范（冷白 · 玉青 · 日光橘）；部署前把 `site/` 复制到 `dist/` 再跑 `site/scripts/set-site.sh`（不带参数即用官方域名 `https://colonnade.stellmera.com` / `https://signin.stellmera.com` 与官方仓库；换域名或换 fork 时再显式传三个参数）
 - 品牌标语：浩海铺银，一星遥明
 
 ## 常见问题（FAQ）
