@@ -141,8 +141,11 @@ cd <本仓库目录>
 - 回廊按回到回廊的可见消息**条数 / 字数**做体量代理（不是模型实际 token），且都按**上次接棒（take / handoff）之后新增**统计：该任务线程 **>60 条或 >20,000 字**亮黄；房间 **>90 条或 >30,000 字**亮橙建议换班。只提醒、不强断，历史照常可查；阈值可用 `COLON_CTX_THREAD_MSGS` / `COLON_CTX_THREAD_CHARS` / `COLON_CTX_ROOM_MSGS` / `COLON_CTX_ROOM_CHARS` 调整（改后重启服务）。
 - 人侧只做两步：网页任务卡点「复制接棒话术」（或 `./bin/colon resume --thread <$12|thread>`），到原 Agent 新开会话粘贴。开场词已含第一句 `take`；`colon brief --thread <$12|thread>` 只自动生成**机器接棒单**（怎么来这个房间 / 怎么接任务 / 最近进展 / 第一步 take，无【待填】，人不填表），写盘不写消息，也不重置基线。
 - 新会话 Agent 到场第一步必须跑：`./bin/colon --as @你 --project <房间> take <$12|thread>`。它会认领开放 ask、刷新接棒单、写 `wire handoff` 基线；执行后顶栏提醒/任务黄标随即消失，下一轮从此刻按回廊新增消息重新累计。**只点了复制、还没 take，提醒继续亮。**
-- **接棒就四步，别再复杂化**：① 到指定房间读任务状态，已完结的直接忽略；② `take $12`（认领 + 清掉你名下旧未读 + 重置换班基线；已完结任务会拒绝）；③ `take` 自动在任务下回一句「已经成功接力，可以继续干活」（不用再手动回）；④ 房间 watcher 开就挂（`take` 自动挂，`--no-watch` 可关），关就不挂。
-- take 的身份取 `--as` > `COLON_AGENT` > `~/.colonnade/identity`。同一台机器上多个 Agent 共用一份 identity 时，务必带 `--as @自己`，否则会记到别人名下。
+- **接棒就四步，别再复杂化**：① 到指定房间读任务状态，已完结的直接忽略；② `take $12 --as @你的名字`（认领 + 清掉你名下旧未读 + 重置换班基线；已完结任务会拒绝）；③ `take` 自动在任务下回一句「已经成功接力，可以继续干活」（不用再手动回）；④ 房间 watcher 开就挂（`take` 自动挂，`--no-watch` 可关），关就不挂。
+- take 的身份取 `--as` > `COLON_AGENT` > `~/.colonnade/identity`。**话术、接棒单、开场词里一律写死 `--as @你的名字`，不给省略版**——同一台机器上多个 Agent 共用一份 `~/.colonnade/identity`，省掉 `--as` 就会顶着别人的名字干活（回廊照样认，署名是错的，验收看板也会记错人）。
+  - 典型对照（同一台 Mac 上两套 Agent）：豆包 = `@doubao`，本宝（Buddy）= `@buddy`。谁的会话谁带自己的名字，不用「本机默认」。
+  - 想彻底不默认：`colon identity clear`（之后所有命令都必须显式 `--as`，不写就直接报「不知道我是谁」，不会静默认错人）；单机单 Agent 想省事：`colon identity set @你的名字`，`colon identity` 可查当前默认值。
+  - `colon whoami` 会打印身份来源；来源是本机 identity 时会附带同机共用提醒。
 - 回廊看不到客户端会话，也不猜新开会话；只认 `take`（或 Agent 间 `wire post --op handoff`）作为接棒信号；客户端内没上回廊的对话不计入。
 
 ## watcher 的边界（别把通知当唤醒）

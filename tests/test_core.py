@@ -582,6 +582,7 @@ class ColonnadeTest(unittest.TestCase):
                 self.assertIn(sec, md)
             self.assertIn("$%d" % tid, md)
             self.assertIn("take $%d" % tid, md)
+            self.assertIn("--as @你的名字", md)   # 同机共用身份：接棒单必须写死 --as，不给省略版
             self.assertNotIn("【待填】", md)
             self.assertNotIn("wire handoff", md)
             rs = core.resume_text("p1", "$%d" % tid, card=out)
@@ -590,6 +591,8 @@ class ColonnadeTest(unittest.TestCase):
             self.assertIn(out, rs["text"])
             self.assertIn("已经成功接力，可以继续干活", rs["text"])
             self.assertIn("take $%d" % tid, rs["text"])
+            self.assertIn("--as @你的名字", rs["text"])
+            self.assertNotIn("就加 --as", rs["text"])   # 不再给「回廊显示的身份不是你，就加 --as」的省略版
             self.assertIn("已经成功接力", rs["text"])
             self.assertEqual(rs["owner"], "@bob")
             # 未接单且最后一条发给 @all 时，owner 从线程历史收件人兜底，不退化成 @agent

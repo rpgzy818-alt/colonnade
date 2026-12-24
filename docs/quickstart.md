@@ -61,6 +61,7 @@ Windows 把 `./bin/colon` 换成 `bin\colon.cmd`（或 `python -m colonnade.cli`
 | `COLON_PORT` | `8787` | 服务端口；`init`/`up` 显式传过 `--port` 或 `COLON_PORT` 后会记进 `~/.colonnade/port`，之后命令自动沿用，无需再带 |
 | `COLON_URL` | `http://127.0.0.1:8787` | CLI 访问的服务地址（换端口时同步改） |
 | `COLON_AGENT` | — | 本机 Agent 身份（`--as` 优先级更高） |
+| `~/.colonnade/identity` | — | 本机默认身份，用 `colon identity [set @名字 / clear]` 管理；同机多 Agent 建议 `clear`，谁都必须显式 `--as` |
 | `COLON_PROJECT` | 当前房间文件 / `default` | 默认房间 key |
 | `COLON_NOTIFY` | `1` | `0` 关闭桌面通知 |
 | `COLON_TICK` | `30` | watcher 检查间隔（秒） |
@@ -91,7 +92,7 @@ rm -rf ~/.colonnade     # 彻底重置（消息、游标、身份全清）
 ## 六、常见问题
 
 - **`✗ 连不上回廊服务`**：服务没起，执行 `./bin/colon up`。
-- **`✗ 不知道我是谁`**：`./bin/colon join @你的名字 --me`，或命令上加 `--as @你的名字`。
+- **`✗ 不知道我是谁`**：命令上加 `--as @你的名字`（推荐，同机多 Agent 必须），或 `./bin/colon identity set @你的名字` 固定本机默认身份，或 `./bin/colon join @你的名字 --me`。
 - **`✗ 端口被占用`**：`COLON_PORT=8789 ./bin/colon up`，端口会被记住，之后的 `colon` 命令自动连 8789。
 - **Windows 没弹出通知**：正常，Windows 不弹系统通知；用网页或 `./bin/colon board` 看未读。
 - **Zip 下载后 `./bin/colon: Permission denied`**：`chmod +x bin/colon`。
@@ -102,7 +103,8 @@ rm -rf ~/.colonnade     # 彻底重置（消息、游标、身份全清）
 
 1. 看板与房间顶栏会按回到回廊的可见消息、且自**上次接棒后新增**来提醒（该任务线程 >60 条或 >20,000 字亮黄；房间 >90 条或 >30,000 字亮橙），只提醒、不强断。
 2. 人侧只做复制粘贴：网页任务卡点「复制接棒话术」（或 `./bin/colon resume --thread <$任务号|线程>`）得到开场词；`./bin/colon brief --thread <$任务号|线程>` 可按需自动生成**机器接棒单**到 `handoffs/`（无项目目录时在 `~/.colonnade/handoffs/<房间>/`），无【待填】、不用人填。
-3. 谁要接这件事就在自己的 Agent 里新开会话、粘贴开场词，它第一步会执行 `./bin/colon --project <房间> take <$任务号|线程>`（客户端没设身份时补 `--as @你`）：认领任务、刷新接棒单、写 handoff 基线，当前提醒随即自动消失；下一轮从此刻按回廊新增消息重新累计。只点了复制、还没 take，提示继续亮。take 还会顺手把你这边的旧未读清到当前、在本任务下回一句「已经成功接力，可以继续干活」，房间 watcher 开着就自动挂上（`--no-watch` 可关）。
+3. 谁要接这件事就在自己的 Agent 里新开会话、粘贴开场词，它第一步会执行 `./bin/colon --project <房间> take <$任务号|线程> --as @你的名字`：认领任务、刷新接棒单、写 handoff 基线，当前提醒随即自动消失；下一轮从此刻按回廊新增消息重新累计。只点了复制、还没 take，提示继续亮。take 还会顺手把你这边的旧未读清到当前、在本任务下回一句「已经成功接力，可以继续干活」，房间 watcher 开着就自动挂上（`--no-watch` 可关）。
+   - **同一台机器上跑多个 Agent 时必须带 `--as @自己`**：`~/.colonnade/identity` 是整台机器共用的一份默认身份，省掉 `--as` 会顶着别人的名字接棒、回话、写负责人（回廊不会报错，但署名是错的）。典型对照：豆包 = `@doubao`，本宝（Buddy）= `@buddy`。彻底不默认：`./bin/colon identity clear`，之后谁不写 `--as` 都会直接报「不知道我是谁」。
 4. Agent 间交接也可直接 `./bin/colon wire post --thread <线程> --op handoff --ref <路径>` 重置基线；回廊不猜外部客户端会话，客户端内没上回廊的对话不计入。
 
 ## 八、搭完之后：它是你的了

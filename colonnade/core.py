@@ -592,7 +592,7 @@ def generate_brief(project="default", ref="", out=None):
         "",
         "## 怎么来这个房间",
         "- 房间 key：`%s`（回廊房间，不是文件夹）" % project,
-        "- 第一条命令：`./bin/colon --project %s whoami`（没设身份就加 `--as @你的名字`）" % project,
+        "- 第一条命令：`./bin/colon --project %s whoami --as @你的名字`（同机多 Agent 共用默认身份，一律显式署名）" % project,
         "- 还不是成员就先加入：`./bin/colon --project %s join @你的名字 --role \"职责\"`" % project,
         "",
         "## 怎么接这个任务",
@@ -605,7 +605,7 @@ def generate_brief(project="default", ref="", out=None):
         "- 最近机面信号：%s" % wire_line,
         "",
         "## 第一步",
-        "- 先跑：`./bin/colon --project %s take $%s`（自动认领 + 清掉你名下旧未读 + 在本任务下回一句「已经成功接力，可以继续干活」+ 房间 watcher 开就自动挂；没设身份加 `--as @你的名字`；已完结的任务会被拒）" % (project, tid),
+        "- 先跑：`./bin/colon --project %s take $%s --as @你的名字`（认领 + 清掉你名下旧未读 + 在本任务下回一句「已经成功接力，可以继续干活」+ 房间 watcher 开就自动挂 + 已完结任务会被拒；--as 必须写成你自己的回廊名字，同机多 Agent 不写会记到别人名下）" % (project, tid),
         "- 然后接着干这个线程没做完的活；要看历史再 `read <#id>`，别把整页贴进对话。",
         "- 生成时间：%s" % now_str(),
         "",
@@ -640,7 +640,7 @@ def resume_text(project="default", ref="", card=None):
                          else "<接棒单路径：先运行 colon brief $%s>" % tid)
     lines = [
         "你在回廊「%s」房间接任务 $%s「%s」。谁要新开会话都可以粘这段话，粘的人就是接棒人。" % (project, tid, thread),
-        "跑这条命令：./bin/colon --project %s take $%s（回廊显示的身份不是你，就加 --as @你的名字）" % (project, tid),
+        "跑这条命令：./bin/colon --project %s take $%s --as @你的名字（把 @你的名字 换成你自己的回廊名字；同一台机器上多个 Agent 共用默认身份，不带 --as 会记到别人名下）" % (project, tid),
         "take 会自动认领、清掉旧未读，并在本任务下回一句「已经成功接力，可以继续干活」；接着干没做完的活，已完结的任务忽略。",
         "接棒单（有需要再看）：%s" % card_path,
     ]

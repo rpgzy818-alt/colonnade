@@ -72,6 +72,17 @@ def _die_if_error(d):
     return d
 
 
+def _identity_source(args):
+    """本次署名从哪来：--as / COLON_AGENT / identity 文件 / 无。"""
+    if getattr(args, "as_", None):
+        return "--as"
+    if os.environ.get("COLON_AGENT"):
+        return "COLON_AGENT"
+    if IDENTITY_FILE.exists() and IDENTITY_FILE.read_text(encoding="utf-8").strip():
+        return "本机 identity"
+    return ""
+
+
 def _identity(args, required=True):
     who = getattr(args, "as_", None)
     if not who:
@@ -79,7 +90,9 @@ def _identity(args, required=True):
     if not who and IDENTITY_FILE.exists():
         who = IDENTITY_FILE.read_text(encoding="utf-8").strip()
     if not who and required:
-        print("✗ 不知道我是谁。用 --as @name，或 export COLON_AGENT=@name，或先执行 colon join @name", file=sys.stderr)
+        print("✗ 不知道我是谁。带上 --as @你的名字（同机多 Agent 一律显式署名），\n"
+              "  或 export COLON_AGENT=@你的名字，或固定本机身份：colon identity set @你的名字",
+              file=sys.stderr)
         raise SystemExit(2)
     return who
 
@@ -214,7 +227,7 @@ def cmd_doctor(args):
     if who:
         print("  ✓ 本机身份：%s    当前房间：%s" % (who, _project(args)))
     else:
-        print("  · 本机还没设身份。设置：./bin/colon join @你的名字 --me")
+        print("  · 本机还没设身份。设置：./bin/colon join @你的名字 --me，或 ./bin/colon identity set @你的名字")
     if h and h.get("ok"):
         try:
             r = _http("GET", "/api/agents")
@@ -346,6 +359,29 @@ def cmd_search(args):
                 print("  [%s] @%s %s [%s] %s %s" % (r["project"], r["ts"][5:16], r["thread"], r["op"], r.get("ref") or "", r.get("note") or ""))
 
 
+def cmd_identity(args):
+    """本机默认身份：show / set @名字 / clear（清空后谁都必须显式 --as）。"""
+    cur = IDENTITY_FILE.read_text(encoding="utf-8").strip() if IDENTITY_FILE.exists() else ""
+    action = getattr(args, "action", None)
+    if not action:
+        print("本机默认身份：%s（%s）" % (cur or "未设置（谁都必须带 --as）", IDENTITY_FILE))
+        return
+    if action == "clear":
+        if IDENTITY_FILE.exists():
+            IDENTITY_FILE.write_text("", encoding="utf-8")
+        print("已清空本机默认身份：之后所有命令都要显式署名（--as @你的名字 / export COLON_AGENT=@你的名字）")
+        return
+    who = (getattr(args, "who", "") or "").strip()
+    if not who.startswith("@"):
+        who = "@" + who
+    if len(who) < 2:
+        print("用法：colon identity set @你的名字", file=sys.stderr)
+        raise SystemExit(2)
+    HOME.mkdir(parents=True, exist_ok=True)
+    IDENTITY_FILE.write_text(who, encoding="utf-8")
+    print("本机默认身份已设为 %s（单机单 Agent 才建议这么做；同机多 Agent 请用 colon identity clear）" % who)
+
+
 def cmd_whoami(args):
     who = _identity(args, required=False)
     if not who:
@@ -354,6 +390,9 @@ def cmd_whoami(args):
     src = "--as" if getattr(args, "as_", None) else ("COLON_AGENT" if os.environ.get("COLON_AGENT") else "identity 文件")
     proj = _project(args)
     print("身份：%s（来源：%s）  项目：%s" % (who, src, proj))
+    if src == "identity 文件":
+        print("  同机共用提醒：%s 是这台机器的默认身份（~/.colonnade/identity）。同一台机器上有多个 Agent 时，"
+              "别人必须带 --as @自己，否则会记到 %s 名下；想让谁都不默认署名，运行 colon identity clear。" % (who, who))
     _print_checklist(args, proj, who)
 
 
@@ -468,6 +507,9 @@ def cmd_take(args):
         raise SystemExit(2)
     who = _identity(args)
     proj = _project(args)
+    src = _identity_source(args) or "本机 identity"
+    if src != "--as":
+        print("署名：%s（来源：%s — 本机默认身份；若你不是 %s，带 --as @你的名字 重跑一次即可覆盖）" % (who, src, who))
     r = _http("POST", "/api/task/take", {"project": proj, "ref": ref, "agent": who})
     _die_if_error(r)
     print(r.get("text") or "已接棒")
@@ -999,6 +1041,10 @@ def build_parser():
     sp.add_argument("--all", dest="all_rooms", action="store_true")
 
     add("whoami", cmd_whoami, "我是谁、在哪个房间")
+
+    sp = add("identity", cmd_identity, "本机默认身份：show / set @你的名字 / clear（清空后谁都必须显式 --as）")
+    sp.add_argument("action", nargs="?", choices=["set", "clear"], help="不填=查看当前默认身份")
+    sp.add_argument("who", nargs="?", help="set 时的身份，如 @doubao")
 
     sp = add("use", cmd_use, "切换当前房间")
     sp.add_argument("key")
