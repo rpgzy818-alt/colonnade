@@ -467,9 +467,39 @@ def cmd_take(args):
         print("用法：colon --as @你的身份 take <$12|thread>", file=sys.stderr)
         raise SystemExit(2)
     who = _identity(args)
-    r = _http("POST", "/api/task/take", {"project": _project(args), "ref": ref, "agent": who})
+    proj = _project(args)
+    r = _http("POST", "/api/task/take", {"project": proj, "ref": ref, "agent": who})
     _die_if_error(r)
     print(r.get("text") or "已接棒")
+    if r.get("watcher_on") and not getattr(args, "no_watch", False):
+        pid, log, alive, reused = _spawn_watcher(proj, who)
+        if alive:
+            print("watcher 在跑（pid %s%s，日志 %s）；房间 watcher 一关它会自己退出。" % (
+                pid, "，沿用本房间已有实例" if reused else "", log))
+        else:
+            print("watcher 没起来（见日志 %s）；不影响接着干，需要唤醒时发「1 / 回廊」。" % log)
+    elif not r.get("watcher_on"):
+        print("watcher：房间开关是关，按规矩不挂；需要新消息进来时发「1 / 回廊」触发。")
+
+
+def _spawn_watcher(proj, who):
+    """接棒后自动挂上巡回廊（房间 watcher 开才挂）：独立进程 + 日志，房间一关自己退出。
+    同一 Agent 只允许一个 watcher（wake 锁）：已有活的就直接复用，不重复挂。"""
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log = LOG_DIR / ("watch-%s-%s.log" % (proj, who.lstrip("@")))
+    lock = _wake_lock_path(who, proj)
+    try:
+        pid = int(lock.read_text(encoding="utf-8").strip())
+        os.kill(pid, 0)
+        return pid, log, True, True
+    except (FileNotFoundError, ValueError, ProcessLookupError, PermissionError):
+        pass
+    with open(log, "ab") as fh:
+        p = subprocess.Popen([str(REPO_ROOT / "bin" / "colon"), "watch", "--project", proj,
+                              "--as", who, "--interval", "60"],
+                             stdout=fh, stderr=fh, start_new_session=True)
+    time.sleep(0.6)
+    return p.pid, log, p.poll() is None, False
 
 
 def cmd_role(args):
@@ -509,13 +539,14 @@ def cmd_watcher(args):
         print("房间 %s 的 watcher 已关闭：成员上回廊时应停掉自己的 watcher。" % proj)
 
 
-def _wake_lock_path(who):
-    return HOME / ("wake-%s.lock" % who.lstrip("@"))
+def _wake_lock_path(who, proj="default"):
+    """每个身份 + 每个房间一把锁：同一房间不重复挂，不同房间可以各挂一个。"""
+    return HOME / ("wake-%s-%s.lock" % (who.lstrip("@"), proj))
 
 
-def _acquire_wake_lock(who):
-    """单实例锁：同一 Agent 不允许挂出两个巡回廊进程；陈旧锁自动清理。"""
-    path = _wake_lock_path(who)
+def _acquire_wake_lock(who, proj="default"):
+    """单实例锁：同一 Agent 在同一房间不允许挂出两个巡回廊进程；陈旧锁自动清理。"""
+    path = _wake_lock_path(who, proj)
     for _ in range(2):
         try:
             fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -582,7 +613,7 @@ def cmd_watch(args):
     proj = _project(args)
     wake_once = bool(getattr(args, "wake_once", False))
     interval = max(5, int(args.interval or (15 if wake_once else 60)))
-    lock = _acquire_wake_lock(who)
+    lock = _acquire_wake_lock(who, proj)
     seen = 0
     try:
         print("watcher 已挂上：%s @ %s，每 %d 秒看一次（%s）" %
@@ -1043,6 +1074,7 @@ def build_parser():
     sp = add("take", cmd_take, "新会话到场接棒：认领 + 生成接棒单 + 重置换班基线（提示随之消失）：colon --as @你 take $12")
     sp.add_argument("ref", nargs="?")
     sp.add_argument("--thread", dest="ref_opt", help="任务号或 thread（同位置参数）")
+    sp.add_argument("--no-watch", action="store_true", help="接棒后不自动挂 watcher（默认房间 watcher 开会自动挂）")
 
     sp = add("task", cmd_task, "人面看板：task list [--sort] / new / done / reopen / nudge / priority / rank")
     sp.add_argument("action", choices=["list", "new", "done", "reopen", "nudge", "priority", "rank"])

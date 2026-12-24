@@ -296,6 +296,7 @@
   .t-latest{margin:5px 0 0;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .t-latest .overdue{color:var(--danger);font-weight:600}
   .wirechip{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;color:var(--accent-2);background:var(--accent-soft);border-radius:999px;padding:1px 8px;white-space:nowrap}
+  .relaychip{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
   .t-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px;align-items:center}
   .t-actions .right{margin-left:auto}
   .t-detail{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
@@ -1058,6 +1059,8 @@ function taskHtml(t){
   const owner = t.owner ? `<span class="t-owner">${esc(t.owner)}</span>` : '';
   const overdue = t.overdue ? `<span class="overdue">⏰ 超过 15 分钟没人接单</span>` : '';
   const wirechip = t.wire_count ? `<span class="wirechip" title="Agent 之间的机面信号，已折叠">⚙ 机器协作 ${t.wire_count}</span>` : '';
+  const relay = (t.last_handoff && t.status !== 'done')
+    ? `<span class="relaychip" title="最近一次接棒：${esc(t.last_handoff.agent)} · ${esc(String(t.last_handoff.ts || '').slice(5, 16))}">🔁 已接棒 ${esc(t.last_handoff.agent)}</span>` : '';
   const ctxLvl = (t.context && t.context.level) || 'ok';
   const sz = t.since_handoff || (t.context && t.context.since_handoff) || {messages: t.msg_count || 0, chars: 0};
   const ctxBadge = ctxLvl !== 'ok'
@@ -1088,7 +1091,7 @@ function taskHtml(t){
     <div class="t-head">${dragHandle}<span class="pill ${t.status}">${ui.icon} ${ui.pill}</span>${numBadge}${prioBadge}
       <h3 title="${esc(t.title)}">${esc(t.title)}</h3>${owner}<span class="t-time">${esc(fmtTime(t.latest_ts))}</span></div>
     <p class="t-next">${esc(t.next)} ${overdue}</p>
-    <div class="t-latest">${t.latest_text ? '最近动态：' + esc(t.latest_text) : ''} ${ctxBadge} ${wirechip}</div>
+    <div class="t-latest">${t.latest_text ? '最近动态：' + esc(t.latest_text) : ''} ${relay} ${ctxBadge} ${wirechip}</div>
     <div class="t-actions">${actions}</div>${detail}</article>`;
 }
 
@@ -1096,7 +1099,7 @@ function render(force){
   if (!state.data) return;
   const sig = JSON.stringify([state.data.stats, state.sortMode, state.filter,
                               state.data.context && [state.data.context.level, state.data.context.since_handoff && state.data.context.since_handoff.messages, state.data.context.since_handoff && state.data.context.since_handoff.chars],
-                              state.data.tasks.map(t => [t.thread, t.status, t.latest_ts, t.msg_count, t.wire_count, t.task_id, t.priority, t.rank, t.version, t.context && t.context.level, t.size && t.size.messages, t.size && t.size.chars]),
+                              state.data.tasks.map(t => [t.thread, t.status, t.latest_ts, t.msg_count, t.wire_count, t.task_id, t.priority, t.rank, t.version, t.context && t.context.level, t.size && t.size.messages, t.size && t.size.chars, t.last_handoff && t.last_handoff.ts]),
                               state.room && state.room.watcher, state.room && state.room.archived, (state.room && state.room.members || []).map(m => [m.agent, m.role])]);
   const typing = document.activeElement && ['TEXTAREA','INPUT'].includes(document.activeElement.tagName);
   if (!force && sig === state.sig && typing) { renderStats(); renderSortUi(); renderCtxBanner(); return; }

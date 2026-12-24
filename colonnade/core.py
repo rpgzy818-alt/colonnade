@@ -696,10 +696,35 @@ def take_task(project="default", ref="", agent=""):
         max_id = conn.execute(
             "SELECT COALESCE(MAX(id),0) AS m FROM messages WHERE project_id=?", (pid,)).fetchone()["m"]
         unread_left = _count(conn, agent, pid, _cursor(conn, agent, pid)["seen_seq"])
+        watcher_on = bool(conn.execute("SELECT watcher FROM projects WHERE id=?", (pid,)).fetchone()["watcher"])
+        # 接棒即清账：旧消息由接棒单承接，把该 Agent 的 seen/done 游标推到当前，
+        # 免得新会话一进来满屏红点、又不知道该不该再读一遍。
+        if unread_left:
+            conn.execute(
+                "UPDATE cursors SET seen_seq=?, done_seq=?, updated=? WHERE agent=? AND project_id=?",
+                (max_id, max_id, now_str(), agent, pid))
+            conn.execute("UPDATE agents SET last_seen=? WHERE name=?", (now_str(), agent))
+            conn.commit()
     finally:
         conn.close()
     tid = trow["task_id"]
+    cleared_to = max_id
     br = generate_brief(project=project, ref="$%s" % tid)
+    # 接力者在台前留一句人话，人不用猜"谁接上了、从哪继续"
+    try:
+        send(agent, [RESERVED_HUMAN],
+             "已接力成功：$%s「%s」现在由 %s 接手继续执行。廊上旧消息已清到 #%s，换班基线已重置；watcher 房间%s。下一步读接棒单接着干，办完在本线程回一句并 ack。" % (
+                 tid, thread[:24], agent, cleared_to, "开启，已挂" if watcher_on else "关闭，不挂"),
+             kind="say", thread=thread, project=project)
+    except RuleError:
+        pass
+    conn = connect()
+    try:
+        max_id = conn.execute(
+            "SELECT COALESCE(MAX(id),0) AS m FROM messages WHERE project_id=?",
+            (_pid(conn, project),)).fetchone()["m"]
+    finally:
+        conn.close()
     wire_post(agent, [RESERVED_HUMAN], thread, "handoff", ref=br["path"],
               note="接棒：take $%s" % tid, payload={"after_msg_id": max_id}, project=project)
     tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
@@ -708,13 +733,16 @@ def take_task(project="default", ref="", agent=""):
             tid, thread, tinfo.get("status_label") or "—", agent, br["path"]),
         "换班基线已重置，顶栏提醒会消失；下一次从此刻重新累计。",
         "接棒身份：%s（来自本机 identity / COLON_AGENT）。回廊里显示的不是你，就补 --as @你的名字 重跑一次 take。" % agent,
-        "上回廊巡一遍：./bin/colon --as %s --project %s whoami → poll → 读未读 → pending" % (agent, project),
-        "你名下还有 %d 条未读：先 poll → read，处理完 ack；不 ack 就一直挂在红的。" % unread_left,
-        "挂 watcher：支持后台任务完成通知的客户端跑 ./bin/colon watch --wake-once --interval 15；挂不上就让人发「1」触发——这条不算故障，但要跟人说清。",
+        "廊上旧账已 ack 到 #%s（%d 条未读由接棒单承接，历史仍可查）。" % (cleared_to, unread_left)
+        if unread_left else "廊上没有积压的未读。",
+        "已在房间回了一句接棒成功，人能看到进度；接着按接棒单干活。",
+        "watcher：房间%s。" % ("开启" if watcher_on else "关闭（不上 watcher，等人发「1」触发）"),
+        "上回廊巡一遍：./bin/colon --as %s --project %s whoami → poll → pending" % (agent, project),
         "先读接棒单，接着做没完成的活；办完在本线程回一句并 ack。",
     ]
     return {"ok": True, "task_id": tid, "thread": thread, "owner": agent,
-            "card_path": br["path"], "claimed": claimed_n, "text": "\n".join(lines) + "\n"}
+            "card_path": br["path"], "claimed": claimed_n, "watcher_on": watcher_on,
+            "auto_ack_upto": cleared_to, "text": "\n".join(lines) + "\n"}
 
 
 # ---------------------------------------------------------------- 成员
@@ -1695,6 +1723,8 @@ def tasks(project="default", sort="latest"):
             "last_wire": ({"op": last_w["op"], "sender": last_w["sender"], "ts": last_w["ts"],
                            "ref": last_w.get("ref"), "digest": last_w.get("digest"),
                            "note": last_w.get("note")} if last_w else None),
+            "last_handoff": ({"agent": last_h["sender"], "ts": last_h["ts"]}
+                             if (last_h := next((w for w in reversed(ws) if w.get("op") == "handoff"), None)) else None),
             "sort_id": (ms[-1]["id"] * 2 if ms else 0) + (1 if last_w else 0) + (last_w["id"] if last_w else 0) * 0,
             "messages": ms, "wires": ws,
         })
