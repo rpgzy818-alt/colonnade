@@ -592,7 +592,8 @@ def generate_brief(project="default", ref="", out=None):
         "",
         "## 怎么来这个房间",
         "- 房间 key：`%s`（回廊房间，不是文件夹）" % project,
-        "- 第一条命令：`./bin/colon --as %s --project %s whoami`" % (owner, project),
+        "- 第一条命令：`./bin/colon --project %s whoami`（没设身份就加 `--as @你的名字`）" % project,
+        "- 还不是成员就先加入：`./bin/colon --project %s join @你的名字 --role \"职责\"`" % project,
         "",
         "## 怎么接这个任务",
         "- 任务号：`$%s`　线程：%s" % (tid, thread),
@@ -605,7 +606,7 @@ def generate_brief(project="default", ref="", out=None):
         "- 最近机面信号：%s" % wire_line,
         "",
         "## 第一步",
-        "- 先跑：`./bin/colon --as %s --project %s take $%s`（自动认领 + 重置换班基线，顶栏提醒随即消失）" % (owner, project, tid),
+        "- 先跑：`./bin/colon --project %s take $%s`（自动认领 + 重置换班基线，顶栏提醒随即消失；没设身份加 `--as @你的名字`）" % (project, tid),
         "- 然后上回廊：`whoami` → `poll` → 读未读 → `pending`，沿用这个线程接着做没完成的活；办完本线程回一句并 `ack`。",
         "- 生成时间：%s" % now_str(),
         "",
@@ -640,11 +641,14 @@ def resume_text(project="default", ref="", card=None):
                          else "<接棒单路径：先运行 colon brief $%s>" % tid)
     who = owner + ("（职责：%s）" % role if role else "")
     lines = [
-        "你是 %s（回廊「%s」房间），接续任务 $%s「%s」。" % (who, project, tid, thread),
-        "第一件事先跑这条命令（到场认领 + 重置换班基线）：./bin/colon --as %s --project %s take $%s" % (owner, project, tid),
+        "你在回廊「%s」房间，接续任务 $%s「%s」。谁要新开会话都可以粘这段话，粘的人就是接棒人。" % (project, tid, thread),
+        "第一件事先跑这条命令（到场认领 + 重置换班基线）：./bin/colon --project %s take $%s" % (project, tid),
+        "（客户端里已经设好身份就直接跑；没设就加 --as @你的名字）",
         "先读接棒单：%s" % card_path,
         "然后按它的提示上回廊巡一遍：whoami → poll → 读未读 → pending，接着做没完成的活；办完在本线程回一句并 ack。",
     ]
+    if owner:
+        lines.append("原来在这件事上的是 %s，需要对齐时直接在房间 @对方。" % who)
     return {"ok": True, "task_id": tid, "thread": thread, "owner": owner,
             "card_path": card_path, "text": "\n".join(lines) + "\n"}
 

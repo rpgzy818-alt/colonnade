@@ -889,9 +889,9 @@ function renderCtxBanner(){
   el.style.display = 'flex';
   el.title = '按房间消息条数和字数估算对话长度，仅作参考';
   if (c.level === 'orange') {
-    el.innerHTML = `<span class="ctx-tag">👋 该换班啦</span><span><b>这段时间已经聊了 ${sh.messages} 条 / ${fmt(sh.chars)} 字</b>，AI 会越来越慢、也更费 token；点任务卡上的「复制接棒话术」，到原 Agent 新开会话粘贴，新会话接上后这条提示会自动关掉。</span>`;
+    el.innerHTML = `<span class="ctx-tag">👋 该换班啦</span><span><b>全房间自最近一次接棒起已聊了 ${sh.messages} 条 / ${fmt(sh.chars)} 字</b>，AI 会越来越慢、也更费 token；点任务卡上的「复制接棒话术」，谁要新开会话就谁粘，新会话接上后这条提示会自动关掉。</span>`;
   } else if (c.level === 'yellow') {
-    el.innerHTML = `<span class="ctx-tag">💬 聊得有点久了</span><span><b>有任务已经聊得有点久了</b>，继续聊 AI 会更慢、更费 token；点「复制接棒话术」，到原 Agent 新开会话粘贴，新会话接上后提示会自动关掉。</span>`;
+    el.innerHTML = `<span class="ctx-tag">💬 聊得有点久了</span><span><b>有任务已经聊得有点久了</b>，继续聊 AI 会更慢、更费 token；点「复制接棒话术」，谁要新开会话就谁粘，新会话接上后提示会自动关掉。</span>`;
   } else { el.style.display = 'none'; }
 }
 
@@ -1063,7 +1063,7 @@ function taskHtml(t){
   const ctxBadge = ctxLvl !== 'ok'
     ? `<span class="ctx-tag yellow" title="这段对话已经比较长了，AI 响应会变慢、token 消耗会变高；点「复制接棒话术」可换到新会话接着干">💬 聊得有点久了</span>` : '';
   const ctxActions = t.status !== 'done'
-    ? `<button class="btn tiny ctx${ctxLvl !== 'ok' ? ' hot' : ''}" data-act="copyhandoff" data-t="${esc(t.thread)}" title="复制接棒话术，到原 Agent 新开会话粘贴即可接着干；新会话接上后提示自动关掉">📋 复制接棒话术</button>` : '';
+    ? `<button class="btn tiny ctx${ctxLvl !== 'ok' ? ' hot' : ''}" data-act="copyhandoff" data-t="${esc(t.thread)}" title="复制接棒话术，谁要新开会话就谁粘即可接着干；新会话接上后提示自动关掉">📋 复制接棒话术</button>` : '';
   const prio = PRIO_UI[t.priority] ? t.priority : 'P2';
   const tid = t.task_id ? '$' + t.task_id : '';
   const canDrag = state.sortMode === 'manual' && state.filter === 'all' && t.status !== 'done';
@@ -1072,7 +1072,7 @@ function taskHtml(t){
   const prioBadge = `<button type="button" class="t-prio prio-${prio}" data-prio-task="${esc(t.thread)}" title="点击修改优先级（当前 ${prio} ${PRIO_UI[prio].label}）">${prio} ${esc(PRIO_UI[prio].label)}</button>`;
   if (actions.includes('btn tiny right')) actions = actions.replace('<button class="btn tiny right"', ctxActions + '<button class="btn tiny right"');
   else actions += ctxActions;
-  const ctxDetail = `<div class="ctx-detail"><b>这轮已聊：</b>${sz.messages} 条消息 / ${Number(sz.chars || 0).toLocaleString('en-US')} 字（自上次接棒起）${ctxLvl !== 'ok' ? ' · 聊得有点久了，AI 响应会变慢、更费 token' : ''}。想换班时点「复制接棒话术」，到原 Agent 新开会话粘贴即可接着干；新会话接上后提醒自动关掉。</div>`;
+  const ctxDetail = `<div class="ctx-detail"><b>这轮已聊：</b>${sz.messages} 条消息 / ${Number(sz.chars || 0).toLocaleString('en-US')} 字（自上次接棒起）${ctxLvl !== 'ok' ? ' · 聊得有点久了，AI 响应会变慢、更费 token' : ''}。想换班时点「复制接棒话术」，谁要新开会话就谁粘即可接着干；新会话接上后提醒自动关掉。</div>`;
   const detail = open ? `<div class="t-detail">
       ${taskRefsHtml(t.thread)}
       ${ctxDetail}
@@ -1606,14 +1606,14 @@ document.addEventListener('click', async e => {
     if (copied) {
       btn.innerHTML = '✓ 已复制，去新会话粘贴';
       btn.classList.add('copied');
-      toast('已复制接棒话术，到原 Agent 新开会话粘贴；新会话接上后提示会自动关掉');
+      toast('已复制接棒话术，谁要新开会话就谁粘；新会话接上后提示会自动关掉');
       setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 2600);
     } else {
       openModal(`<div class="mh"><h3>复制接棒话术 · $${esc(String(r.task_id || ''))}</h3><button class="mx" onclick="closeModal()" aria-label="关闭">×</button></div>
         <div class="mb">
           <p class="ctx-modal-note">三步接上，不丢任务：</p>
           <ol class="ctx-steps">
-            <li><b>新开会话</b>：在原来那个 Agent 里新开一个会话。</li>
+            <li><b>新开会话</b>：谁要接这件事，就在自己那个 Agent 里新开一个会话。</li>
             <li><b>粘贴接棒话术</b>：把下面这段话发出去。</li>
             <li><b>自动接上</b>：它会自己到回廊接任务，从没做完的地方接着干；接上后提示自动关掉。</li>
           </ol>
