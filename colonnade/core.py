@@ -643,7 +643,7 @@ def resume_text(project="default", ref="", card=None):
     lines = [
         "你在回廊「%s」房间，接续任务 $%s「%s」。谁要新开会话都可以粘这段话，粘的人就是接棒人。" % (project, tid, thread),
         "第一件事先跑这条命令（到场认领 + 重置换班基线）：./bin/colon --project %s take $%s" % (project, tid),
-        "（客户端里已经设好身份就直接跑；没设就加 --as @你的名字）",
+        "（客户端里已经设好身份就直接跑；没设、或回廊显示的身份不是你，就加 --as @你的名字）",
         "先读接棒单：%s" % card_path,
         "然后按它的提示上回廊巡一遍：whoami → poll → 读未读 → pending，接着做没完成的活；办完在本线程回一句并 ack。",
     ]
@@ -698,6 +698,7 @@ def take_task(project="default", ref="", agent=""):
         conn.commit()
         max_id = conn.execute(
             "SELECT COALESCE(MAX(id),0) AS m FROM messages WHERE project_id=?", (pid,)).fetchone()["m"]
+        unread_left = _count(conn, agent, pid, _cursor(conn, agent, pid)["seen_seq"])
     finally:
         conn.close()
     tid = trow["task_id"]
@@ -709,7 +710,10 @@ def take_task(project="default", ref="", agent=""):
         "已接棒 $%s「%s」（%s）｜负责人：%s｜接棒单：%s" % (
             tid, thread, tinfo.get("status_label") or "—", agent, br["path"]),
         "换班基线已重置，顶栏提醒会消失；下一次从此刻重新累计。",
+        "接棒身份：%s（来自本机 identity / COLON_AGENT）。回廊里显示的不是你，就补 --as @你的名字 重跑一次 take。" % agent,
         "上回廊巡一遍：./bin/colon --as %s --project %s whoami → poll → 读未读 → pending" % (agent, project),
+        "你名下还有 %d 条未读：先 poll → read，处理完 ack；不 ack 就一直挂在红的。" % unread_left,
+        "挂 watcher：支持后台任务完成通知的客户端跑 ./bin/colon watch --wake-once --interval 15；挂不上就让人发「1」触发——这条不算故障，但要跟人说清。",
         "先读接棒单，接着做没完成的活；办完在本线程回一句并 ack。",
     ]
     return {"ok": True, "task_id": tid, "thread": thread, "owner": agent,

@@ -140,6 +140,8 @@ cd <本仓库目录>
 - 回廊按回到回廊的可见消息**条数 / 字数**做体量代理（不是模型实际 token），且都按**上次接棒（take / handoff）之后新增**统计：该任务线程 **>60 条或 >20,000 字**亮黄；房间 **>90 条或 >30,000 字**亮橙建议换班。只提醒、不强断，历史照常可查；阈值可用 `COLON_CTX_THREAD_MSGS` / `COLON_CTX_THREAD_CHARS` / `COLON_CTX_ROOM_MSGS` / `COLON_CTX_ROOM_CHARS` 调整（改后重启服务）。
 - 人侧只做两步：网页任务卡点「复制接棒话术」（或 `./bin/colon resume --thread <$12|thread>`），到原 Agent 新开会话粘贴。开场词已含第一句 `take`；`colon brief --thread <$12|thread>` 只自动生成**机器接棒单**（怎么来这个房间 / 怎么接任务 / 最近进展 / 第一步 take，无【待填】，人不填表），写盘不写消息，也不重置基线。
 - 新会话 Agent 到场第一步必须跑：`./bin/colon --as @你 --project <房间> take <$12|thread>`。它会认领开放 ask、刷新接棒单、写 `wire handoff` 基线；执行后顶栏提醒/任务黄标随即消失，下一轮从此刻按回廊新增消息重新累计。**只点了复制、还没 take，提醒继续亮。**
+- take 之后还有两步，别省：① `poll` → 读 → `ack`（take 不会替你 ack，未读不走就一直挂红）；② 按本房间 watcher 开关挂 `watch --wake-once`，客户端不支持自动唤起就明确告诉人「需要发 1 触发」。
+- take 的身份取 `--as` > `COLON_AGENT` > `~/.colonnade/identity`。同一台机器上多个 Agent 共用一份 identity 时，务必带 `--as @自己`，否则会记到别人名下。
 - 回廊看不到客户端会话，也不猜新开会话；只认 `take`（或 Agent 间 `wire post --op handoff`）作为接棒信号；客户端内没上回廊的对话不计入。
 
 ## watcher 的边界（别把通知当唤醒）
