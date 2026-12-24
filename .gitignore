@@ -16,3 +16,7 @@ logs/
 # 系统
 .DS_Store
 Thumbs.db
+# 内部交接与本地发布产物（不入公共仓）
+handoffs/
+HANDOFF_Buddy.md
+dist/

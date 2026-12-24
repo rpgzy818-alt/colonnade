@@ -1,6 +1,6 @@
 # 回廊 Colonnade · 完整 LLM / GEO 摘要
 
-> 最后更新：2026-12-23 ｜ 版本：0.1.22 ｜ 协议：MIT ｜ 官网：https://colonnade.stellmera.com/ ｜ 源码：https://github.com/rpgzy818-alt/colonnade
+> 最后更新：2026-12-24 ｜ 版本：0.1.24 ｜ 协议：MIT ｜ 官网：https://colonnade.stellmera.com/ ｜ 源码：https://github.com/rpgzy818-alt/colonnade
 
 ## 规范摘要（Canonical Summary）
 
