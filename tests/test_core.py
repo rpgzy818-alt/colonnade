@@ -257,6 +257,23 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(t["status"], "doing")  # 重新唤起后回到进行中
         self.assertEqual(t["owner"], "@bob")
 
+    def test_reopen_by_task_id_keeps_canonical_thread(self):
+        r = core.dispatch_human("用任务号重新唤起", "@bob", project="p1")
+        before = core.tasks("p1")["tasks"]
+        tid = [x for x in before if x["thread"] == r["thread"]][0]["task_id"]
+        core.resolve_thread(r["thread"], "p1", actor="@human")
+        core.reopen_thread("$%d" % tid, "p1")
+        after = core.tasks("p1")["tasks"]
+        self.assertEqual(len(after), len(before))
+        self.assertFalse(any(x["thread"] == "$%d" % tid for x in after))
+        t = [x for x in after if x["thread"] == r["thread"]][0]
+        self.assertEqual(t["status"], "doing")
+        self.assertEqual(t["owner"], "@bob")
+        self.assertEqual(core.wire_list("p1")[-1]["thread"], r["thread"])
+        core.resolve_thread("$%d" % tid, "p1", actor="@human")
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == r["thread"]][0]
+        self.assertEqual(t["status"], "done")
+
     def test_dispatch_to_multiple_and_all(self):
         r = core.dispatch_human("多人协作任务", ["@alice", "@bob"], project="p1")
         ms = [x for x in core.messages(project="p1") if x["thread"] == r["thread"]]
@@ -439,6 +456,60 @@ class ColonnadeTest(unittest.TestCase):
             core.send("@bob", "@alice", "看 a.md:3", kind="say", thread="$99", project="p1")
         self.assertEqual(cm.exception.code, "task_not_found")
         self.assertEqual(before, len(core.messages(project="p1")))
+
+    def test_numeric_thread_never_becomes_task(self):
+        """幽灵任务（#405）：数字标题任务不能再出现。
+
+        裸数字 302 / $302 都按任务号解析，解析不到就报错；历史上已建出来的数字标题任务
+        在下一次同步时被清掉，消息一条不删。
+        """
+        r = core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="真任务", project="p1")
+        tid = [x for x in core.tasks("p1")["tasks"] if x["thread"] == "真任务"][0]["task_id"]
+        # 裸数字 = 任务号，落到规范线程
+        r2 = core.send("@bob", "@alice", "看 a.md:2 已处理", kind="say", thread=str(tid), project="p1")
+        self.assertEqual(core.read(r2["id"], project="p1")["thread"], "真任务")
+        # 不存在的数字：报错，且不会造出新任务/新消息
+        n_task, n_msg = len(core.tasks("p1")["tasks"]), len(core.messages(project="p1"))
+        with self.assertRaises(core.RuleError) as cm:
+            core.send("@bob", "@alice", "看 a.md:3", kind="say", thread="9999", project="p1")
+        self.assertEqual(cm.exception.code, "task_not_found")
+        self.assertEqual(n_task, len(core.tasks("p1")["tasks"]))
+        self.assertEqual(n_msg, len(core.messages(project="p1")))
+        self.assertFalse(any(x["thread"] in ("9999", "302") for x in core.tasks("p1")["tasks"]))
+
+    def test_legacy_numeric_task_purged_and_messages_kept(self):
+        """历史脏数据：已存在的「302」任务记录被清理，消息仍在。"""
+        core.send("@alice", "@bob", "看 a.md:1", kind="ask", thread="正常任务", project="p1")
+        conn = core.connect()
+        try:
+            pid = core._pid(conn, "p1")
+            core._ensure_task_tables(conn)
+            core._sync_task_meta(conn, pid)
+            nid = conn.execute("SELECT COALESCE(MAX(task_id),0)+1 FROM task_meta WHERE project_id=?",
+                               (pid,)).fetchone()[0]
+            conn.execute("INSERT INTO task_meta(project_id,thread,task_id,priority,rank,version,created_at) "
+                         "VALUES(?,?,?,?,?,?,?)", (pid, "302", nid, "P2", 9999, 1, "2026-12-24 00:00:00"))
+            conn.execute("INSERT INTO task_closed(project_id,thread,closed_by,closed_at) VALUES(?,?,?,?)",
+                         (pid, "302", "@human", "2026-12-24 00:00:00"))
+            # 再来一条 thread=302 的历史消息，模拟当时把消息号当线程
+            conn.execute("INSERT INTO messages(ts,project_id,sender,to_json,kind,thread,body,state) "
+                         "VALUES(?,?,?,?,?,?,?,?)",
+                         ("2026-12-24 00:00:00", pid, "@doubao", '["@human"]', "say", "302", "历史消息", "done"))
+            conn.commit()
+        finally:
+            conn.close()
+        tasks = core.tasks("p1")["tasks"]
+        self.assertFalse(any(x["thread"] == "302" for x in tasks))
+        self.assertTrue(any(x["thread"] == "正常任务" for x in tasks))
+        # 消息没被删
+        self.assertTrue(any(m["thread"] == "302" for m in core.messages(project="p1")))
+        conn = core.connect()
+        try:
+            pid = core._pid(conn, "p1")
+            self.assertIsNone(conn.execute(
+                "SELECT 1 FROM task_closed WHERE project_id=? AND thread='302'", (pid,)).fetchone())
+        finally:
+            conn.close()
 
     def test_dispatch_short_title_and_human_stripped(self):
         with self.assertRaises(core.RuleError) as cm:

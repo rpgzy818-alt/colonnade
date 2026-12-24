@@ -910,14 +910,12 @@ def validate_message(kind, thread, body, refs=None, force=False):
 
 # ---------------------------------------------------------------- 发消息
 
-def send(sender, to, body="", kind="say", thread=None, project="default", refs=None,
-         needs_reply=None, summary=None, force=False, meta=None):
-    body = (body or "").strip()
-    if kind not in KINDS:
-        kind = "say"
-    thread = (thread or "").strip() or None
-    # $12 别名：解析成本项目的规范 thread；未知/跨房间直接报错，不新建线程
-    if thread and re.match(r"^\$\d+$", thread):
+def _normalize_thread_ref(thread, project="default"):
+    """把 $12 别名解析成本项目的规范 thread；未知/跨房间直接报错，不新建线程。"""
+    thread = (thread or "").strip()
+    # `$12` 与裸 `12` 都按任务号解析成规范线程（裸数字沿用 read/ack 的习惯，也顺手堵住
+    # 「数字被当成新线程名」这条幽灵任务来源）；解析不出来直接报错，绝不新建线程。
+    if thread and re.match(r"^\$?\d+$", thread):
         conn_t = connect()
         try:
             pid_t = _pid(conn_t, project)
@@ -926,6 +924,20 @@ def send(sender, to, body="", kind="say", thread=None, project="default", refs=N
             conn_t.commit()
         finally:
             conn_t.close()
+    return thread or None
+
+
+def send(sender, to, body="", kind="say", thread=None, project="default", refs=None,
+         needs_reply=None, summary=None, force=False, meta=None):
+    body = (body or "").strip()
+    if kind not in KINDS:
+        kind = "say"
+    thread = _normalize_thread_ref(thread, project)
+    if thread and _is_junk_thread(thread):
+        raise RuleError(
+            "thread_numeric", "线程名不能是纯数字：%s（那会被当成一个任务挂上看板）" % thread,
+            "挂到已有任务用 --thread 12（等价 $12，会解析成它的规范线程）；"
+            "新话题请写一句短标题，如 --thread 幽灵bug")
     # 墙上的规矩约束 AI，不刁难人：@human 派活/回话不要求指针与 thread
     if sender == RESERVED_HUMAN and not force:
         force = True
@@ -1298,6 +1310,7 @@ def wire_post(sender, to, thread, op, ref=None, digest=None, note="", payload=No
     thread = (thread or "").strip()
     if not thread:
         raise RuleError("no_thread", "wire 必须带 thread（指明是哪件事）", "同一件事沿用同一个 thread")
+    thread = _normalize_thread_ref(thread, project)
     op = (op or "").strip().lower()
     if op not in WIRE_OPS:
         raise RuleError("bad_op", "wire op 不在词表里：%s" % op, "可用：" + " / ".join(WIRE_OPS))
@@ -1425,18 +1438,32 @@ def _ensure_task_tables(conn):
         conn.execute(_TASK_TABLES_SQL[1])
 
 
+_JUNK_THREAD_RE = re.compile(r"^\$?\d+$")
+
+
+def _is_junk_thread(thread):
+    """纯数字 / $12 形式的线程名：那是任务号或消息号，不是任务标题（#405 幽灵任务）。
+
+    历史上 `task done $14` 别名没解析时，字面 `$14` 或消息号被当成 thread 建了任务，
+    看板上就出现一堆「$14」「302」「307」这类数字标题的孪生/幽灵任务。
+    这里统一判死：这种 thread 永远不分配任务号，已存在的连任务记录一起清掉；
+    历史消息一条不删，只是不再当任务挂出来。
+    """
+    return bool(_JUNK_THREAD_RE.match((thread or "").strip()))
+
+
 def _discover_threads(conn, pid):
     """本房间出现过的 thread，按首次出现顺序（消息优先，其次机面信号）。"""
     out = []
     for r in conn.execute(
             "SELECT thread, MIN(id) AS first FROM messages WHERE project_id=? AND thread IS NOT NULL "
             "AND trim(thread)!='' GROUP BY thread ORDER BY first", (pid,)).fetchall():
-        if r["thread"] not in out:
+        if r["thread"] not in out and not _is_junk_thread(r["thread"]):
             out.append(r["thread"])
     for r in conn.execute(
             "SELECT thread, MIN(id) AS first FROM wire WHERE project_id=? AND thread IS NOT NULL "
             "AND trim(thread)!='' GROUP BY thread ORDER BY first", (pid,)).fetchall():
-        if r["thread"] not in out:
+        if r["thread"] not in out and not _is_junk_thread(r["thread"]):
             out.append(r["thread"])
     return out
 
@@ -1446,6 +1473,11 @@ def _sync_task_meta(conn, pid):
     _ensure_task_tables(conn)
     rows = {r["thread"]: dict(r) for r in conn.execute(
         "SELECT * FROM task_meta WHERE project_id=?", (pid,)).fetchall()}
+    # 清掉历史上被当成任务建出来的数字标题任务（幽灵任务）：消息不删，只摘掉任务记录。
+    for t in [t for t in rows if _is_junk_thread(t)]:
+        conn.execute("DELETE FROM task_meta WHERE project_id=? AND thread=?", (pid, t))
+        conn.execute("DELETE FROM task_closed WHERE project_id=? AND thread=?", (pid, t))
+        rows.pop(t, None)
     nid = conn.execute("SELECT COALESCE(MAX(task_id),0)+1 FROM task_meta WHERE project_id=?",
                        (pid,)).fetchone()[0]
     nrank = conn.execute("SELECT COALESCE(MAX(rank),0)+1000 FROM task_meta WHERE project_id=?",
@@ -1471,8 +1503,8 @@ def _resolve_task_ref(conn, pid, ref):
     if not ref:
         raise RuleError("task_not_found", "要给任务号或 thread",
                         "看板上任务显示为 $12 · 标题，直接传 $12 或 thread")
-    if ref.startswith("$"):
-        num = ref[1:].strip()
+    if ref.startswith("$") or ref.isdigit():
+        num = (ref[1:] if ref.startswith("$") else ref).strip()
         if not num.isdigit():
             raise RuleError("task_not_found", "任务号格式是 $12", "例如：task priority $12 P0")
         row = conn.execute("SELECT * FROM task_meta WHERE project_id=? AND task_id=?",
@@ -1584,11 +1616,15 @@ def tasks(project="default", sort="latest"):
             if m["kind"] not in ("ask", "handoff", "blocker"):
                 continue
             t = (m.get("summary") or ("消息 #%d" % m["id"]))[:28]
+        if _is_junk_thread(t):
+            continue   # 「302」「$14」这类数字线程不是任务（#405 幽灵任务）
         if t not in groups:
             groups[t] = {"thread": t, "msgs": [], "wires": []}
             order.append(t)
         groups[t]["msgs"].append(m)
     for w in wires:
+        if _is_junk_thread(w["thread"]):
+            continue
         if w["thread"] not in groups:
             groups[w["thread"]] = {"thread": w["thread"], "msgs": [], "wires": []}
             order.append(w["thread"])
@@ -1788,6 +1824,9 @@ def dispatch_human(title, to, detail="", project="default", ref=None):
 
 def resolve_thread(thread, project="default", actor=None):
     """派发人/人确认结项：关闭未答复 ask，并记入 task_closed（执行者的 wire done 只进入待验收）。"""
+    thread = _normalize_thread_ref(thread, project)
+    if not thread:
+        raise RuleError("no_thread", "必须提供 thread", "从看板选择要结项的任务")
     conn = connect()
     try:
         pid = _pid(conn, project)
@@ -1810,6 +1849,7 @@ def reopen_thread(thread, project="default", actor=None, note=None):
     thread = (thread or "").strip()
     if not thread:
         raise RuleError("no_thread", "必须提供 thread", "从看板已完成区选择要重新唤起的任务")
+    thread = _normalize_thread_ref(thread, project)
     conn = connect()
     try:
         pid = _pid(conn, project)
