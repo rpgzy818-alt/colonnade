@@ -598,7 +598,6 @@ def generate_brief(project="default", ref="", out=None):
         "## 怎么接这个任务",
         "- 任务号：`$%s`　线程：%s" % (tid, thread),
         "- 负责人：%s　状态：%s" % (who, tinfo.get("status_label") or "—"),
-        "- 上回廊巡一遍：`whoami` → `poll` → 读未读 → `pending` / `read <#id>`",
         "",
         "## 最近进展（自动摘）",
         "- 最近消息：%s" % last_line,
@@ -606,8 +605,8 @@ def generate_brief(project="default", ref="", out=None):
         "- 最近机面信号：%s" % wire_line,
         "",
         "## 第一步",
-        "- 先跑：`./bin/colon --project %s take $%s`（自动认领 + 重置换班基线，顶栏提醒随即消失；没设身份加 `--as @你的名字`）" % (project, tid),
-        "- 然后上回廊：`whoami` → `poll` → 读未读 → `pending`，沿用这个线程接着做没完成的活；办完本线程回一句并 `ack`。",
+        "- 先跑：`./bin/colon --project %s take $%s`（自动认领 + 清掉你名下旧未读 + 在本任务下回一句「已经成功接力，可以继续干活」+ 房间 watcher 开就自动挂；没设身份加 `--as @你的名字`；已完结的任务会被拒）" % (project, tid),
+        "- 然后接着干这个线程没做完的活；要看历史再 `read <#id>`，别把整页贴进对话。",
         "- 生成时间：%s" % now_str(),
         "",
     ]
@@ -619,7 +618,7 @@ def generate_brief(project="default", ref="", out=None):
 
 
 def resume_text(project="default", ref="", card=None):
-    """生成新会话开场白（复制即用）：读接棒单 → 上回廊巡一遍 → 接着干未完成项。"""
+    """生成新会话开场白（复制即用）：take 接手 → 接着干没做完的活。"""
     conn = connect()
     try:
         pid = _pid(conn, project)
@@ -642,7 +641,7 @@ def resume_text(project="default", ref="", card=None):
     lines = [
         "你在回廊「%s」房间接任务 $%s「%s」。谁要新开会话都可以粘这段话，粘的人就是接棒人。" % (project, tid, thread),
         "跑这条命令：./bin/colon --project %s take $%s（回廊显示的身份不是你，就加 --as @你的名字）" % (project, tid),
-        "然后在本任务下回一句「已经成功接力，可以继续干活」，接着干没做完的活；已完结的任务忽略。",
+        "take 会自动认领、清掉旧未读，并在本任务下回一句「已经成功接力，可以继续干活」；接着干没做完的活，已完结的任务忽略。",
         "接棒单（有需要再看）：%s" % card_path,
     ]
     return {"ok": True, "task_id": tid, "thread": thread, "owner": owner,
