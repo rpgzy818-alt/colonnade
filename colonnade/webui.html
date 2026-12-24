@@ -660,7 +660,7 @@ const state = {
   hall: null, room: null, data: null,
   messages: [], msgTotal: 0, hasMore: false, msgLimit: 50,
   filter: 'all', tab: 'tasks',
-  expanded: new Set(), drafts: {},
+  expanded: new Set(), autoShown: new Set(), drafts: {},
   sig: '',
   mentions: new Set(),
   refs: [],
@@ -695,13 +695,23 @@ async function copyText(text){
   }
 }
 function isHall(){ return state.project === 'default'; }
+/* 任务展开：手风琴（同时最多开一个）；切出窗口时全部收起 */
+function expandOnly(thread){
+  state.expanded.clear();
+  if (thread) state.expanded.add(thread);
+}
+function collapseExpanded(){
+  if (!state.expanded.size) return;
+  state.expanded.clear();
+  if (state.data) render(true);
+}
 
 /* ---------- 房间 / 成员 ---------- */
 function setProject(key, pending){
   state.pending = pending || null;
   state.project = key; localStorage.setItem('colon.project', key);
   history.replaceState(null, '', key === 'default' ? location.pathname : ('?project=' + encodeURIComponent(key)));
-  state.filter = 'all'; state.tab = 'tasks'; state.expanded.clear(); state.sig = '';
+  state.filter = 'all'; state.tab = 'tasks'; state.expanded.clear(); state.autoShown = new Set(); state.sig = '';
   state.messages = []; state.msgLimit = 50; state.mentions.clear(); state.refs = []; state.taskRefs = {}; state.mpOpen = false;
   state.showDone = false; state.threadFilter = null; state.replyMsgId = null; state.msgDrafts = {};
   state.sortMode = getSortMode(key); closePrioPop();
@@ -859,7 +869,14 @@ async function loadRoomData(){
   if (state.room.error) { setProject('default'); return; }
   const sort = SORT_UI[state.sortMode] ? state.sortMode : 'latest';
   const d = await api('/api/tasks?project=' + encodeURIComponent(state.project) + '&sort=' + encodeURIComponent(sort));
-  if (!d.error) { state.data = d; state.sortMode = d.sort || sort; d.tasks.forEach(t => { if (t.status === 'waiting') state.expanded.add(t.thread); }); }
+  if (!d.error) {
+    state.data = d; state.sortMode = d.sort || sort;
+    // 待你决策：每条只自动展开一次（最上面那条），且当前没有别的展开项时才展开；
+    // 用户手动收起 / 切出窗口全收之后，轮询不再把它弹回来。
+    const fresh = d.tasks.filter(t => t.status === 'waiting' && !state.autoShown.has(t.thread));
+    fresh.forEach(t => state.autoShown.add(t.thread));
+    if (fresh.length && state.expanded.size === 0) expandOnly(fresh[0].thread);
+  }
   const m = await api('/api/messages?project=' + encodeURIComponent(state.project) + '&limit=' + state.msgLimit);
   if (!m.error) { state.messages = m.items || []; state.msgTotal = m.total || 0; state.hasMore = !!m.has_more; }
 }
@@ -1038,7 +1055,7 @@ function taskHtml(t){
   let actions = '';
   if (t.status === 'waiting') {
     actions = `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 确认结项</button>
-      <button class="btn tiny" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '收起'}</button>`;
+      <button class="btn tiny" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '展开决策'}</button>`;
   } else if (t.status === 'review') {
     actions = `<button class="btn tiny done" data-act="done" data-t="${esc(t.thread)}">✓ 验收结项</button>
       <button class="btn tiny right" data-act="toggle" data-t="${esc(t.thread)}">${open ? '收起' : '查看验收记录'}</button>`;
@@ -1566,7 +1583,9 @@ document.addEventListener('click', async e => {
   const act = btn.dataset.act, thread = btn.dataset.t;
   const task = (state.data && state.data.tasks || []).find(t => t.thread === thread);
   if (act === 'toggle') {
-    if (state.expanded.has(thread)) state.expanded.delete(thread); else state.expanded.add(thread);
+    // 手风琴：点开一个就收起上一个；再点自己则收起
+    const wasOpen = state.expanded.has(thread);
+    expandOnly(wasOpen ? null : thread);
     render(true); return;
   }
   if (act === 'thread') {
@@ -1956,7 +1975,7 @@ async function loadAll(force){
       renderWatcher();
       if (state.pending) {
         const p = state.pending; state.pending = null;
-        if (p.thread) state.expanded.add(p.thread);
+        if (p.thread) expandOnly(p.thread);
         if (p.tab) { state.tab = p.tab; }
         render(true); swTab(state.tab);
         if (p.msgId) setTimeout(() => {
@@ -1972,6 +1991,9 @@ async function loadAll(force){
     $('#live').innerHTML = '<i></i>重连中…';
   }
 }
+// 窗口切出去（失焦 / 页面隐藏）就把展开的任务全部收起，回来是一屏干净列表
+window.addEventListener('blur', collapseExpanded);
+document.addEventListener('visibilitychange', () => { if (document.hidden) collapseExpanded(); });
 loadAll(true);
 setInterval(() => loadAll(false), 8000);
 </script>
