@@ -588,9 +588,9 @@ class ColonnadeTest(unittest.TestCase):
             self.assertIn("谁要新开会话都可以粘这段话", rs["text"])
             self.assertNotIn("@bob", rs["text"])   # 开场白不带指定对象，负责人只写进接棒单
             self.assertIn(out, rs["text"])
-            self.assertIn("读接棒单", rs["text"])
+            self.assertIn("已经成功接力，可以继续干活", rs["text"])
             self.assertIn("take $%d" % tid, rs["text"])
-            self.assertIn("whoami", rs["text"])
+            self.assertIn("已经成功接力", rs["text"])
             self.assertEqual(rs["owner"], "@bob")
             # 未接单且最后一条发给 @all 时，owner 从线程历史收件人兜底，不退化成 @agent
             core.send("@human", "@all", "补充一条全员可见", kind="say", thread="交接卡测试", project="p1")
@@ -632,7 +632,7 @@ class ColonnadeTest(unittest.TestCase):
             self.assertEqual(tk["owner"], "@bob")
             self.assertEqual(tk["claimed"], 1)
             self.assertIn("已接棒", tk["text"])
-            self.assertIn("whoami", tk["text"])
+            self.assertIn("已经成功接力", tk["text"])
             d1 = core.tasks("p1")
             t1 = [x for x in d1["tasks"] if x["thread"] == "接棒验收测试"][0]
             self.assertEqual(t1["claimed_by"], "@bob")

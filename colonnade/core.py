@@ -640,11 +640,10 @@ def resume_text(project="default", ref="", card=None):
     card_path = card or (str(default_card) if default_card.exists()
                          else "<接棒单路径：先运行 colon brief $%s>" % tid)
     lines = [
-        "你在回廊「%s」房间，接续任务 $%s「%s」。谁要新开会话都可以粘这段话，粘的人就是接棒人。" % (project, tid, thread),
-        "第一件事先跑这条命令（到场认领 + 重置换班基线）：./bin/colon --project %s take $%s" % (project, tid),
-        "（客户端里已经设好身份就直接跑；没设、或回廊显示的身份不是你，就加 --as @你的名字）",
-        "先读接棒单：%s" % card_path,
-        "然后按它的提示上回廊巡一遍：whoami → poll → 读未读 → pending，接着做没完成的活；办完在本线程回一句并 ack。",
+        "你在回廊「%s」房间接任务 $%s「%s」。谁要新开会话都可以粘这段话，粘的人就是接棒人。" % (project, tid, thread),
+        "跑这条命令：./bin/colon --project %s take $%s（回廊显示的身份不是你，就加 --as @你的名字）" % (project, tid),
+        "然后在本任务下回一句「已经成功接力，可以继续干活」，接着干没做完的活；已完结的任务忽略。",
+        "接棒单（有需要再看）：%s" % card_path,
     ]
     return {"ok": True, "task_id": tid, "thread": thread, "owner": owner,
             "card_path": card_path, "text": "\n".join(lines) + "\n"}
@@ -687,6 +686,9 @@ def take_task(project="default", ref="", agent=""):
         _sync_task_meta(conn, pid)
         trow = _resolve_task_ref(conn, pid, ref)
         thread = trow["thread"]
+        if conn.execute("SELECT 1 FROM task_closed WHERE project_id=? AND thread=?", (pid, thread)).fetchone():
+            raise RuleError("task_done", "这个任务已经完结，不用接棒",
+                            "已完结的任务只读可查，别再 take；接手一件还在办的事就好")
         cur = conn.execute(
             "UPDATE messages SET claimed_by=?, claimed_at=? WHERE project_id=? AND thread=? "
             "AND kind='ask' AND state='open' AND needs_reply=1 AND claimed_by IS NULL",
@@ -713,8 +715,8 @@ def take_task(project="default", ref="", agent=""):
     # 接力者在台前留一句人话，人不用猜"谁接上了、从哪继续"
     try:
         send(agent, [RESERVED_HUMAN],
-             "已接力成功：$%s「%s」现在由 %s 接手继续执行。廊上旧消息已清到 #%s，换班基线已重置；watcher 房间%s。下一步读接棒单接着干，办完在本线程回一句并 ack。" % (
-                 tid, thread[:24], agent, cleared_to, "开启，已挂" if watcher_on else "关闭，不挂"),
+             "已经成功接力，可以继续干活。$%s 现在由 %s 接手；旧未读已清到 #%s；watcher 房间%s。" % (
+                 tid, agent, cleared_to, "开，已挂" if watcher_on else "关，不挂"),
              kind="say", thread=thread, project=project)
     except RuleError:
         pass
@@ -729,16 +731,11 @@ def take_task(project="default", ref="", agent=""):
               note="接棒：take $%s" % tid, payload={"after_msg_id": max_id}, project=project)
     tinfo = next((t for t in tasks(project)["tasks"] if t["thread"] == thread), {})
     lines = [
-        "已接棒 $%s「%s」（%s）｜负责人：%s｜接棒单：%s" % (
-            tid, thread, tinfo.get("status_label") or "—", agent, br["path"]),
-        "换班基线已重置，顶栏提醒会消失；下一次从此刻重新累计。",
-        "接棒身份：%s（来自本机 identity / COLON_AGENT）。回廊里显示的不是你，就补 --as @你的名字 重跑一次 take。" % agent,
-        "廊上旧账已 ack 到 #%s（%d 条未读由接棒单承接，历史仍可查）。" % (cleared_to, unread_left)
-        if unread_left else "廊上没有积压的未读。",
-        "已在房间回了一句接棒成功，人能看到进度；接着按接棒单干活。",
-        "watcher：房间%s。" % ("开启" if watcher_on else "关闭（不上 watcher，等人发「1」触发）"),
-        "上回廊巡一遍：./bin/colon --as %s --project %s whoami → poll → pending" % (agent, project),
-        "先读接棒单，接着做没完成的活；办完在本线程回一句并 ack。",
+        "已接棒 $%s「%s」（%s）｜负责人：%s" % (tid, thread, tinfo.get("status_label") or "—", agent),
+        ("旧未读已清到 #%s（%d 条，历史仍可查）" % (cleared_to, unread_left)) if unread_left else "没有积压未读",
+        "已在任务下回了一句「已经成功接力，可以继续干活」",
+        "watcher：房间%s" % ("开，已在挂" if watcher_on else "关，不挂；需要唤醒时等人发「1」"),
+        "接棒单：%s" % br["path"],
     ]
     return {"ok": True, "task_id": tid, "thread": thread, "owner": agent,
             "card_path": br["path"], "claimed": claimed_n, "watcher_on": watcher_on,

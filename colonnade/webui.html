@@ -1618,7 +1618,7 @@ document.addEventListener('click', async e => {
           <ol class="ctx-steps">
             <li><b>新开会话</b>：谁要接这件事，就在自己那个 Agent 里新开一个会话。</li>
             <li><b>粘贴接棒话术</b>：把下面这段话发出去。</li>
-            <li><b>自动接上</b>：它会自己到回廊接任务，从没做完的地方接着干；接上后提示自动关掉。</li>
+            <li><b>它会自己做三件事</b>：接任务并清掉旧未读 → 在任务下回一句「已经成功接力，可以继续干活」→ 房间 watcher 开着就挂上，关着就不挂。</li>
           </ol>
           <pre class="ctx-md" id="ctxMd">${esc(text)}</pre>
         </div>
