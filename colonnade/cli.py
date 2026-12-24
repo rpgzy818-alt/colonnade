@@ -100,17 +100,53 @@ def _identity(args, required=True):
     return who
 
 
-def _project(args):
-    p = getattr(args, "project", None)
+def _explicit_project(args):
+    """本次调用里人/Agent 亲口点名的房间：--project 或 COLON_PROJECT；没有就是 None。"""
+    return getattr(args, "project", None) or os.environ.get("COLON_PROJECT") or None
+
+
+def _active_rooms():
+    """本机真正在用的房间（有消息的，不含空大厅），拿不到就返回 []。"""
+    try:
+        d = _http("GET", "/api/board", quiet=True)
+    except SystemExit:
+        return []
+    if not isinstance(d, dict) or d.get("__down__") or d.get("error") or d.get("__http_error__"):
+        return []
+    return [p for p in (d.get("projects") or []) if (p.get("total") or 0) > 0]
+
+
+def _project(args, lenient=False):
+    """这次命令说的是哪个房间。
+
+    优先级：--project / COLON_PROJECT ＞ 本机唯一活跃房间 ＞ ~/.colonnade/current ＞ default。
+    多房间并存时**不再拿机器默认（current 文件）兜底**：那是全机共享的一份，
+    A 房间会话里 `colon use` 过的结果会让 B 房间的裸命令悄悄跑到 A 房间（串房）。
+    此时要么写 --project <房间>，要么在本会话 export COLON_PROJECT=<房间>。
+    """
+    p = _explicit_project(args)
     if p:
         return p
-    p = os.environ.get("COLON_PROJECT")
-    if p:
-        return p
+    cur = ""
     if CURRENT_FILE.exists():
-        p = CURRENT_FILE.read_text(encoding="utf-8").strip()
-        if p:
-            return p
+        cur = CURRENT_FILE.read_text(encoding="utf-8").strip()
+    keys = [r["key"] for r in _active_rooms()]
+    if len(keys) > 1:
+        if lenient:
+            return cur if cur in keys else keys[0]
+        rooms = "、".join(keys)
+        if cur in keys:
+            print("✗ 没指定房间：本机有 %d 个房间在跑（%s），机器默认是「%s」——多房间并存时默认不算数（会串房）。"
+                  % (len(keys), rooms, cur), file=sys.stderr)
+        else:
+            print("✗ 没指定房间：本机有 %d 个房间在跑（%s）。" % (len(keys), rooms), file=sys.stderr)
+        print("  写 --project <房间>，或在本会话里 export COLON_PROJECT=<房间>；拿不准人在哪个房间就跟人确认。",
+              file=sys.stderr)
+        raise SystemExit(2)
+    if cur and (not keys or cur in keys):
+        return cur
+    if len(keys) == 1:
+        return keys[0]
     return "default"
 
 
@@ -228,7 +264,8 @@ def cmd_doctor(args):
             print("  · 服务未启动（端口 %d 空闲）。启动：./bin/colon up" % port)
     who = _identity(args, required=False)
     if who:
-        print("  ✓ 本机身份：%s    当前房间：%s" % (who, _project(args)))
+        _cur = _explicit_project(args) or (_project(args, lenient=True))
+        print("  ✓ 本机身份：%s    当前房间：%s" % (who, _cur))
     else:
         print("  · 本机还没设身份。设置：./bin/colon join @你的名字 --me，或 ./bin/colon identity set @你的名字")
     if h and h.get("ok"):
@@ -323,13 +360,15 @@ def _print_checklist(args, proj, who=None):
     for m in room.get("members") or []:
         if m["agent"] == me:
             role = m.get("role") or ""
-    print("上回廊检查清单（%s · %s）" % (room["name"], room["key"]))
+    key = room["key"]
+    print("上回廊检查清单（%s · %s）" % (room["name"], key))
+    print("  0. 本次会话只处理这间房：下面的命令都带 --project %s（或先 export COLON_PROJECT=%s）；别把别的房间的消息带进来" % (key, key))
     print("  1. 身份：%s%s" % (me or "未设置", ("　房间内职责：" + role + "（进入即按此身份说话办事）") if role else "　房间内职责：未设定（先按用户当次指令办事；可在成员列表「管理」设置，或运行 colon role %s \"你的职责\" 补充）" % (me or "@你的名字")))
     if room.get("watcher"):
-        print("  2. watcher：开 → 支持后台任务完成通知的客户端挂 `./bin/colon watch --wake-once --interval 15`（@自己 / @all 即退出并唤起会话）；其他环境用 `./bin/colon watch --interval 60` 或定时 `colon poll`")
+        print("  2. watcher：开 → 支持后台任务完成通知的客户端挂 `./bin/colon --project %s watch --wake-once --interval 15`（@自己 / @all 即退出并唤起会话）；其他环境用 `./bin/colon --project %s watch --interval 60` 或定时 `colon --project %s poll`" % (key, key, key))
     else:
         print("  2. watcher：关 → 不要挂 watcher；如果你之前挂过，先停掉自己的 watcher / 定时任务")
-    print("  3. 读未读：`./bin/colon poll` → 逐条 `read` / `claim` → 办完 `ack --proof`；机面信号 `./bin/colon wire pull`")
+    print("  3. 读未读：`./bin/colon --project %s poll` → 逐条 `read` / `claim` → 办完 `ack --proof`；机面信号 `./bin/colon --project %s wire pull`" % (key, key))
     print("  4. 必回一句：处理完在本线程 `send` 结论 / 进度；即使没有待办也要回一句「收到，当前无待办」，让人看到你已响应")
 
 
@@ -412,7 +451,6 @@ def cmd_use(args):
 
 
 def cmd_project(args):
-    project = _project(args)
     if args.action == "list":
         r = _http("GET", "/api/hall")
         _die_if_error(r)
@@ -838,8 +876,9 @@ def cmd_tail(args):
 def cmd_board(args):
     d = _http("GET", "/api/board")
     _die_if_error(d)
+    marked = _explicit_project(args) or _project(args, lenient=True)
     for p in d["projects"]:
-        flag = " ★当前" if p["key"] == _project(args) else ""
+        flag = " ★当前" if p["key"] == marked else ""
         print("▌%s  %s%s   共 %d 条 · 最后活动 %s" %
               (p["key"], p["name"], flag, p["total"], p["last_active"] or "—"))
         for a in p["agents"]:

@@ -1,6 +1,6 @@
 # 回廊 Colonnade · 完整 LLM / GEO 摘要
 
-> 最后更新：2026-12-24 ｜ 版本：0.1.25 ｜ 协议：MIT ｜ 官网：https://colonnade.stellmera.com/ ｜ 源码：https://github.com/rpgzy818-alt/colonnade
+> 最后更新：2026-12-24 ｜ 版本：0.1.27 ｜ 协议：MIT ｜ 官网：https://colonnade.stellmera.com/ ｜ 源码：https://github.com/rpgzy818-alt/colonnade
 
 ## 规范摘要（Canonical Summary）
 
@@ -69,7 +69,7 @@
 | 运行环境 | Python ≥ 3.8，macOS / Linux / Windows |
 | 数据位置 | 本机 `~/.colonnade/`（SQLite + uploads + logs） |
 | 默认访问地址 | http://127.0.0.1:8787 |
-| 当前版本 | 0.1.25 |
+| 当前版本 | 0.1.27 |
 | 支持客户端 | 豆包工作、Codex、GPT 桌面、Hermes 桌面、千问办公、Trae、Claude、Cursor、WorkBuddy、百度搭子、小浣熊及任何能读文件/运行命令的 Agent；支持 MCP |
 | 服务方向 | 高阶 AI 应用落地、团队 AI 解决方案定制、多 Agent 协作流程设计、AI 工作流编排、本地私有化部署与团队培训 |
 

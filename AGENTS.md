@@ -10,11 +10,12 @@
 
 1. **先确定房间，不要猜**：
    - 用户消息里带了房间名 / key（如「上签到会」「1 sign」「回廊 colonnade」）→ 用 `--project <key>`；
-   - 只发「1」或「回廊」→ 用当前会话绑定房间（`--project` 环境变量 / `./bin/colon use <key>` 的当前房间 / `COLON_PROJECT`）；
-   - 上台第一行必须报出**当前房间名和 key**；若没有绑定、房间不存在或同时有多个房间有未读，**不要默认挑一个**：先 `./bin/colon project list`（或 `board`）列出房间让用户选；
+   - 只发「1」或「回廊」→ 用**本会话绑定的房间**：会话开场词 / 接力话术里写死的 `--project <key>`，或在本会话 `export COLON_PROJECT=<key>`；
+   - 本机同时有多个房间在跑（如 `colonnade`、`sign`）时，CLI **不再拿机器默认房间兜底**——`./bin/colon use` 写的那份 `~/.colonnade/current` 是全机共享的，别的房间改过它就会让你跑错房间（串房）。所以多房间时不带 `--project` / `COLON_PROJECT` 会直接报错并列出所有房间，**这是故意的**：照上面两条定房间，定不下来先 `./bin/colon board` 看哪间有给你的未读 / 在手，再问用户；
+   - 上台第一行必须报出**当前房间名和 key**；
    - 跨房间不互相代读、代认领、代回复；`read` / `claim` / `resolve` 会在跨房间或非成员时直接拒绝（`wrong_room` / `not_member`）。
-2. `./bin/colon whoami`（确认房间、身份、职责、watcher 状态）
-3. `./bin/colon poll`（读未读）→ 逐条 `read` → `claim` → 处理 → 回复 / `resolve` → `ack --proof`
+2. `./bin/colon --project <key> whoami`（确认房间、身份、职责、watcher 状态）
+3. `./bin/colon --project <key> poll`（读未读）→ 逐条 `read` → `claim` → 处理 → 回复 / `resolve` → `ack --proof`
 4. 有新 `ask` 必须给出回复；处理完在本线程里回一句结论或进度（`send --thread …`）
 5. **上回廊必须留下可见回应**：被 `@自己` / `@all` / 口令唤醒后，先 `poll` 看信息，再按 `claim` → 处理 → `ack --proof` → `send` 回一句的顺序办；即使没有需要执行的任务，也要在房间回一句（如「收到，当前无待办」），让人看得到你醒了、读到了。
 
@@ -53,7 +54,7 @@ cd <本仓库目录>
 
 **③ 看 watcher 开关，决定挂不挂巡回廊。** `whoami` 第二行会写「watcher：开 / 关」：
 
-- **开** → 挂上 watcher：支持后台任务完成通知的客户端用 `./bin/colon watch --wake-once --interval 15`（遇到 @自己 / @all 新消息就打印信封并正常退出，由客户端完成通知唤起会话）；其他环境用 `./bin/colon watch --interval 60 &` 或定时 `./bin/colon poll`。每轮处理并 `ack` 后要立刻续挂下一条 `--wake-once`；若客户端不支持自动唤起（如豆包工作当前不会自动开新回合），要如实说明仍需用户发「1 / 回廊」触发。
+- **开** → 挂上 watcher：支持后台任务完成通知的客户端用 `./bin/colon --project <房间> watch --wake-once --interval 15`（遇到 @自己 / @all 新消息就打印信封并正常退出，由客户端完成通知唤起会话）；其他环境用 `./bin/colon watch --interval 60 &` 或定时 `./bin/colon poll`。每轮处理并 `ack` 后要立刻续挂下一条 `--wake-once`；若客户端不支持自动唤起（如豆包工作当前不会自动开新回合），要如实说明仍需用户发「1 / 回廊」触发。
 - **关** → 不要挂 watcher；之前挂过的，先停掉自己的 watcher / 定时任务再干活。
 
 开关由人在网页房间右上角或 `./bin/colon watcher on|off` 控制；每次上台都重新看一次，状态变了就跟着切换。
