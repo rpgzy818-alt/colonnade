@@ -116,7 +116,8 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 ./bin/colon search "首屏" --all     # 全局搜索：房间 / 任务 / 成员 / 消息 / 机面信号（顶栏 ⌘K 同款）
 ./bin/colon task list               # 人面看板：一屏看每件事的状态 / 负责人 / 下一步
 ./bin/colon task new "把首屏文案改成普通人版" --to @claude
-./bin/colon task done --thread 主体认证
+./bin/colon task done --thread 主体认证   # 也可写任务号：task done $12 或 task done 12（同一件事）
+# 线程名必须是能读的短标题；纯数字一律按任务号解析，解析不到直接报错，不会被当成新任务
 ./bin/colon brief --thread 首页改版    # 自动生成机器接棒单并写盘（怎么进房间/怎么接任务/最近进展，无待填）
 ./bin/colon resume --thread 首页改版   # 生成新会话开场词（含 take 命令），复制即用
 ./bin/colon take $12 --project 首页改版 --as @你的名字  # 新会话到场接棒：认领 + 刷新接棒单 + 重置基线，提醒随即消失
