@@ -103,9 +103,9 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 ./bin/colon project archive <key>        # 关闭（归档）房间：Agent 停读停写，历史只读保留
 ./bin/colon project restore <key>        # 恢复已关闭房间，游标与历史原样继续
 ./bin/colon project delete <key> --yes   # 永久删除已关闭房间（不可逆，需先归档）
-./bin/colon use qdh                 # 切当前房间
+./bin/colon use qdh                 # 切机器默认房间（单房间时生效；多房间并存时裸命令会报错要你点名，防串房）
 ./bin/colon board                   # 所有房间：未读 / 在手 / 待答复 / 超时
-./bin/colon poll                    # 读未读（索引）
+./bin/colon --project qdh poll     # 读未读（索引）；也可 export COLON_PROJECT=qdh 后省略 --project
 ./bin/colon poll --full --budget 4000
 ./bin/colon read 42                 # 看全文
 ./bin/colon claim 42                # 接单
