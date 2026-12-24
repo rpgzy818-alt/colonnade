@@ -3,7 +3,7 @@
 # 用法：./scripts/set-site.sh [https://colonnade.stellmera.com] [https://signin.stellmera.com] [https://github.com/rpgzy818-alt/colonnade] [SIGNIN_LIVE=0|1]
 # 说明：替换不可逆，请在副本（dist/site-colonnade）或干净工作区里执行；换域名时重跑即可。
 # 三个参数都可省略：默认就是官方域名与官方仓库（改域名/换 fork 时才需要显式传）。
-# 第四个参数控制签到会互链状态：0（默认）= 签到会未上线，页内互链降级为「即将上线」纯文本；1 = 已上线，保留可点击链接。
+# 第四个参数控制签到会互链状态：1（默认）= 签到会已上线，保留可点击链接；0 = 未上线，页内互链降级为「即将上线」纯文本。
 set -euo pipefail
 
 SITE="${1:-https://colonnade.stellmera.com}"
@@ -67,15 +67,19 @@ for ph in __SITE__ __SIGNIN__; do
   done
 done
 
-# 签到会是否已上线：默认按未上线处理（0），页面里的签到会互链降级为「即将上线」纯文本，避免指向打不开的死链；
-# 签到会正式上线后重跑时传第四个参数 1（或 SIGNIN_LIVE=1），互链自动恢复为可点击链接。
-SIGNIN_LIVE="${4:-${SIGNIN_LIVE:-0}}"
+# 签到会互链：签到会官网已上线（2026-12-25 起），默认按已上线处理（1），页内互链保持可点击；
+# 若遇到签到会临时不可访问，可传第四个参数 0（或 SIGNIN_LIVE=0）把互链降级为「即将上线」纯文本。
+SIGNIN_LIVE="${4:-${SIGNIN_LIVE:-1}}"
 if [ "$SIGNIN_LIVE" = "1" ]; then
   echo "签到会按已上线处理：保留 ${SIGNIN} 互链"
+  if ! grep -q "${SIGNIN}" index.html; then
+    echo "!! 未在 index.html 找到签到会互链（${SIGNIN}），请检查页面" >&2
+    exit 1
+  fi
 else
   for f in index.html 404.html; do
     [ -f "$f" ] || continue
-    "${SEDI[@]}" -E "s#<a href=\"${SIGNIN}/?\">([^<]*)</a>#<span class=\"bb-soon\">\1<i>即将上线</i></span>#g" "$f"
+    "${SEDI[@]}" -E "s#<a[^>]*href=\"${SIGNIN}/?\">([^<]*)</a>#<span class=\"bb-soon\">\1<i>即将上线</i></span>#g" "$f"
   done
   echo "签到会未上线：页面互链已降级为「即将上线」文本（${SIGNIN}）"
 fi

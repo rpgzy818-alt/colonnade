@@ -29,7 +29,7 @@
 | 数据与隐私 | 只在本机运行（默认 `http://127.0.0.1:8787`），数据保存在 `~/.colonnade/`，不注册账号、不上传云端 |
 | 开源协议 | MIT |
 | 官网 / 仓库 | <https://colonnade.stellmera.com/> / <https://github.com/rpgzy818-alt/colonnade> |
-| 当前版本 | 0.1.28（2026-12-25） |
+| 当前版本 | 0.1.29（2026-12-25） |
 
 ### English overview
 
@@ -168,7 +168,7 @@ Colonnade/
 
 「回廊 · Colonnade」是**北京银海星遥科技有限公司（StellMera）**旗下开源子产品，与「签到会」同级、量级更轻；以 MIT 协议永久免费开源，不做商业化。
 
-- 官网源码在 `site/`，视觉沿用银海星遥 · 签到会官网 A1 规范（冷白 · 玉青 · 日光橘）；部署前把 `site/` 复制到 `dist/` 再跑 `site/scripts/set-site.sh`（不带参数即用官方域名 `https://colonnade.stellmera.com` / `https://signin.stellmera.com` 与官方仓库；换域名或换 fork 时再显式传三个参数）。第四个参数管签到会互链状态：默认 `0` 表示签到会还没上线，页内互链自动降级成「即将上线」纯文本、不留死链；签到会正式上线后传 `1`（或 `SIGNIN_LIVE=1`）重跑，互链自动恢复成可点击链接。
+- 官网源码在 `site/`，视觉沿用银海星遥 · 签到会官网 A1 规范（冷白 · 玉青 · 日光橘）；部署前把 `site/` 复制到 `dist/` 再跑 `site/scripts/set-site.sh`（不带参数即用官方域名 `https://colonnade.stellmera.com` / `https://signin.stellmera.com` 与官方仓库；换域名或换 fork 时再显式传三个参数）。第四个参数管签到会互链状态：默认 `1` 表示签到会已上线，页内互链保持可点击；如需临时降级（签到会不可访问时），传 `0`（或 `SIGNIN_LIVE=0`）重跑，互链会自动降级成「即将上线」纯文本、不留死链。
 - 品牌标语：浩海铺银，一星遥明
 
 ## 常见问题（FAQ）
