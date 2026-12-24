@@ -659,6 +659,32 @@ class ColonnadeTest(unittest.TestCase):
         finally:
             core.CTX_THREAD_MSGS, core.CTX_THREAD_CHARS, core.CTX_ROOM_MSGS, core.CTX_ROOM_CHARS = old
 
+    def test_take_rejects_closed_task_and_archived_room(self):
+        """已完结的任务直接拒接：不认领、不推进游标、不在台前再回执（$6 #261 第①条）。"""
+        thread = "结项拒接测试"
+        core.dispatch_human(thread, "@bob", detail="目的", project="p1")
+        tid = [t for t in core.tasks("p1")["tasks"] if t["thread"] == thread][0]["task_id"]
+        core.resolve_thread(thread, project="p1", actor="@human")
+        seen_before = core.peek("@bob", "p1")["seen_seq"]
+        msgs_before = len([m for m in core.messages(limit=500, project="p1") if m["thread"] == thread])
+        with self.assertRaises(core.RuleError) as cm:
+            core.take_task("p1", "$%d" % tid, "@bob")
+        self.assertEqual(cm.exception.code, "task_done")
+        self.assertEqual(core.peek("@bob", "p1")["seen_seq"], seen_before)
+        self.assertEqual(
+            len([m for m in core.messages(limit=500, project="p1") if m["thread"] == thread]), msgs_before)
+        t = [x for x in core.tasks("p1")["tasks"] if x["thread"] == thread][0]
+        self.assertIsNone(t["claimed_by"])
+        # 房间关闭后也不能接棒：先停读写，恢复后再接着办
+        core.dispatch_human("关房接棒测试", "@bob", detail="目的", project="p1")
+        tid2 = [t for t in core.tasks("p1")["tasks"] if t["thread"] == "关房接棒测试"][0]["task_id"]
+        core.archive_project("p1", actor="@human")
+        with self.assertRaises(core.RuleError) as cm:
+            core.take_task("p1", "$%d" % tid2, "@bob")
+        self.assertEqual(cm.exception.code, "room_archived")
+        core.restore_project("p1")
+        self.assertTrue(core.take_task("p1", "$%d" % tid2, "@bob")["ok"])
+
     def test_db_path_follows_env_after_import(self):
         """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""
         original_env = os.environ.get("COLON_DB")
