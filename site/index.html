@@ -246,8 +246,8 @@ section { padding: 92px 0; }
 .bg-surface { background: var(--surface); }
 
 /* ---------- 导航 ---------- */
-.nav { position: sticky; top: 0; z-index: 60; height: var(--nav-h); background: rgba(6,55,46,.93); backdrop-filter: saturate(160%) blur(12px); border-bottom: 1px solid rgba(255,255,255,.1); transition: background .2s, border-color .2s, box-shadow .2s; }
-.nav.is-scrolled { background: rgba(6,55,46,.97); border-bottom-color: rgba(255,255,255,.16); box-shadow: 0 12px 30px -22px rgba(0,0,0,.6); }
+.nav { position: sticky; top: 0; z-index: 60; height: var(--nav-h); background: rgba(10,31,27,.93); backdrop-filter: saturate(160%) blur(12px); border-bottom: 1px solid rgba(255,255,255,.1); transition: background .2s, border-color .2s, box-shadow .2s; }
+.nav.is-scrolled { background: rgba(10,31,27,.97); border-bottom-color: rgba(255,255,255,.16); box-shadow: 0 12px 30px -22px rgba(0,0,0,.6); }
 .nav-inner { height: var(--nav-h); display: flex; align-items: center; gap: 32px; }
 .brand { display: flex; align-items: center; gap: 12px; font-family: "StellCn", "PingFang SC", sans-serif; font-weight: 400; letter-spacing: .02em; font-size: 19px; color: #fff; white-space: nowrap; }
 .brand-mark { width: 32px; height: 32px; display: block; flex-shrink: 0; }
@@ -431,12 +431,12 @@ section { padding: 92px 0; }
 .footer-col a:hover { color: #fff; }
 .brand-band { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 40px; padding: 26px 0 24px; border-bottom: 1px solid rgba(255,255,255,.1); }
 .lockup { display: inline-flex; flex-direction: column; gap: 3px; line-height: 1; }
-.lockup .lk-cn { font-family: "StellCn", "PingFang SC", sans-serif; font-size: 24px; letter-spacing: .02em; color: #F5F0E8; }
-.lockup .lk-en { font-family: "StellEn", "DingTalk Sans", "PingFang SC", sans-serif; font-size: 13px; letter-spacing: .2em; color: #C9D2D8; padding-left: 1px; }
+.lockup .lk-cn { font-family: "StellCn", "PingFang SC", sans-serif; font-size: 24px; letter-spacing: .02em; color: #FFFFFF; }
+.lockup .lk-en { font-family: "StellEn", "DingTalk Sans", "PingFang SC", sans-serif; font-size: 13px; letter-spacing: .06em; color: rgba(255,255,255,.72); padding-left: 1px; }
 .bb-right { text-align: right; }
 .bb-slogan { font-size: 12.5px; letter-spacing: .18em; color: #B9C3CA; }
 .bb-sub { font-size: 11.5px; color: #78848e; margin-top: 7px; }
-.bb-sub a { color: #C9D2D8; border-bottom: 1px solid rgba(201,210,216,.35); }
+.bb-sub a { color: rgba(255,255,255,.82); border-bottom: 1px solid rgba(255,255,255,.32); }
 .bb-sub a:hover { color: #fff; }
 .bb-soon { color: #8C98A3; }
 .footer-col .bb-soon { display: block; font-size: 13px; padding: 5px 0; }
@@ -472,7 +472,7 @@ section { padding: 92px 0; }
   .footer-top { grid-template-columns: 1fr; }
   .bb-right { text-align: left; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 
   /* 额度拼盘 */
   .qt-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-top:8px}
@@ -970,7 +970,7 @@ cd Colonnade
       <div class="bb-left">
         <a class="lockup" href="https://stellmera.com" target="_blank" rel="noopener" aria-label="银海星遥 StellMera">
           <span class="lk-cn">银海星遥</span>
-          <span class="lk-en">STELLMERA</span>
+          <span class="lk-en">StellMera</span>
         </a>
       </div>
       <div class="bb-right">
