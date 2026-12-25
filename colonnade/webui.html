@@ -206,6 +206,7 @@
   .tf-btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
   .tf-btn.on b{color:var(--accent)}
   .tf-tip{font-size:11.5px;color:var(--faint)}
+  .stat{color:var(--ink)}
   .st-all .n{color:var(--ink)}
   .st-waiting .n{color:var(--sand-ink)} .st-waiting .k i{background:var(--sand)}
   .st-review .n{color:var(--accent-2)} .st-review .k i{background:var(--accent)}
@@ -417,6 +418,8 @@
   #modalMask{position:fixed;inset:0;background:rgba(10,31,27,.45);display:none;align-items:center;justify-content:center;z-index:40;padding:20px}
   #modalMask.show{display:flex}
   .modal{background:var(--card);border-radius:16px;width:480px;max-width:100%;max-height:90vh;overflow:auto;box-shadow:0 24px 60px rgba(10,31,27,.28)}
+  .modal.modal-wide{width:60vw;max-width:60vw}
+  @media(max-width:760px){.modal.modal-wide{width:92vw;max-width:92vw}}
   .modal .mh{display:flex;align-items:center;padding:18px 20px 0}
   .modal .mh h3{margin:0;font-size:16px;font-weight:600}
   .modal .mh .mx{margin-left:auto;border:0;background:transparent;font-size:20px;color:var(--faint);line-height:1}
@@ -562,6 +565,7 @@
     <span class="track"></span><span class="wsw-t">watcher 关</span>
   </span>
   <span class="live" id="live"><i></i>连接中…</span>
+  <button class="ghostlink" id="btnTheme" title="切换浅色 / 深色主题">☀️ 浅色</button>
   <button class="ghostlink" id="btnSettings" title="设置：我的称呼、默认排序、桌面通知、关于">⚙ 设置</button>
   <a class="ghostlink" href="/api/tasks" target="_blank" rel="noopener" id="jsonLink">JSON</a>
 </header>
@@ -735,6 +739,25 @@ function applyAppearance(){
   const f = s.font_size || 'm';
   if (f === 's' || f === 'l') document.documentElement.dataset.font = f;
   else document.documentElement.removeAttribute('data-font');
+}
+function renderThemeBtn(){
+  const b = $('#btnTheme'); if (!b) return;
+  const dark = (state.settings || {}).theme === 'dark';
+  b.textContent = dark ? '🌙 深色' : '☀️ 浅色';
+  b.classList.toggle('on', dark);
+  b.title = dark ? '当前深色，点击切到浅色' : '当前浅色，点击切到深色';
+}
+/* 顶栏主题开关：点了立刻切换并生效，同时写回回廊设置（换浏览器也保持一致） */
+async function toggleTheme(){
+  const prev = (state.settings || {}).theme === 'dark' ? 'dark' : 'light';
+  const next = prev === 'dark' ? 'light' : 'dark';
+  state.settings.theme = next; applyAppearance(); renderThemeBtn();
+  try {
+    const r = await post('/api/settings', {theme: next});
+    if (r && !r.error) { state.settings = Object.assign({}, state.settings, r); return; }
+  } catch(_) {}
+  state.settings.theme = prev; applyAppearance(); renderThemeBtn();
+  toast('主题没保存成功，检查一下回廊服务');
 }
 function getSortMode(project){
   try { const v = localStorage.getItem('colon.sort.' + project); if (v && SORT_UI[v]) return v; } catch(_) {}
@@ -1392,8 +1415,8 @@ async function sendMessage(){
 }
 
 /* ---------- 弹窗 ---------- */
-function openModal(html){ $('#modal').innerHTML = html; $('#modalMask').classList.add('show'); }
-function closeModal(){ $('#modalMask').classList.remove('show'); $('#modal').innerHTML = ''; }
+function openModal(html, cls){ const m = $('#modal'); m.className = 'modal' + (cls ? ' ' + cls : ''); m.innerHTML = html; $('#modalMask').classList.add('show'); }
+function closeModal(){ $('#modalMask').classList.remove('show'); const m = $('#modal'); m.className = 'modal'; m.innerHTML = ''; }
 function openContactModal(){
   openModal(`<div class="mh"><h3>联系我们</h3><button class="mx" onclick="closeModal()" aria-label="关闭">×</button></div>
     <div class="mb contact-modal">
@@ -1479,10 +1502,8 @@ function openSettingsModal(){
   const s = state.settings || {};
   const curSort = SORT_UI[s.sort_default] ? s.sort_default : 'latest';
   const NOTIFY_UI = {all:'全部新消息', mention:'只提醒 @我', off:'关闭'};
-  const THEME_UI = {light:'浅色', dark:'深色'};
   const FONT_UI = {s:'小', m:'标准', l:'大'};
   const curNotify = NOTIFY_UI[s.notify_mode] ? s.notify_mode : (s.notify === false ? 'off' : 'all');
-  const curTheme = s.theme === 'dark' ? 'dark' : 'light';
   const curFont = FONT_UI[s.font_size] ? s.font_size : 'm';
   const quietOn = !!(s.quiet_start && s.quiet_end);
   const segBtns = (ui, cur, attr) => Object.keys(ui).map(k =>
@@ -1517,9 +1538,6 @@ function openSettingsModal(){
         <div class="fh">可跨零点（如 22:00 到 08:00）；静音期间的消息只记未读，不会恢复后补弹。</div>
       </div>
       <div class="set-sec">外观</div>
-      <div class="field"><label>主题</label>
-        <div class="sort-seg set-sort" id="setThemeSeg" role="group" aria-label="主题">${segBtns(THEME_UI, curTheme, 'data-stheme')}</div>
-      </div>
       <div class="field"><label>字号</label>
         <div class="sort-seg set-sort" id="setFontSeg" role="group" aria-label="字号">${segBtns(FONT_UI, curFont, 'data-sfont')}</div>
       </div>
@@ -1537,8 +1555,8 @@ function openSettingsModal(){
       </div>
       <div class="field ferr" id="setErr" style="display:none"></div>
     </div>
-    <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn primary" id="setSave">保存设置</button></div>`);
-  let sortPick = curSort, notifyPick = curNotify, themePick = curTheme, fontPick = curFont;
+    <div class="mf"><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn primary" id="setSave">保存设置</button></div>`, 'modal-wide');
+  let sortPick = curSort, notifyPick = curNotify, fontPick = curFont;
   const bindSeg = (id, attr, set) => {
     $(id).querySelectorAll('button[' + attr + ']').forEach(b => b.onclick = () => {
       set(b.getAttribute(attr));
@@ -1547,7 +1565,6 @@ function openSettingsModal(){
   };
   bindSeg('#setSortSeg', 'data-ssort', v => sortPick = v);
   bindSeg('#setNotifySeg', 'data-snotify', v => notifyPick = v);
-  bindSeg('#setThemeSeg', 'data-stheme', v => themePick = v);
   bindSeg('#setFontSeg', 'data-sfont', v => fontPick = v);
   const save = async () => {
     const err = $('#setErr'); err.style.display = 'none';
@@ -1556,7 +1573,7 @@ function openSettingsModal(){
     if (qOn && (!qs || !qe)) { err.textContent = '静音时段要把开始和结束时间都填上（或取消勾选「这段时间不弹通知」）'; err.style.display = 'block'; return; }
     const payload = {human_name: $('#setHumanName').value.trim(), sort_default: sortPick,
       auto_expand: $('#setAutoExpand').checked, notify_mode: notifyPick, quiet_start: qs, quiet_end: qe,
-      theme: themePick, font_size: fontPick};
+      font_size: fontPick};
     $('#setSave').disabled = true;
     let r;
     try { r = await post('/api/settings', payload); } catch(_) { r = {error: '连不上回廊服务，确认回廊还开着再试'}; }
@@ -2020,6 +2037,7 @@ $('#addRoom').onclick = () => openRoomModal(null);
 $('#memberHelp').onclick = () => { if (state.room) openInvite(); else toast('先进一个房间'); };
 $('#btnRoomEdit').onclick = () => state.room && !state.room.archived && openRoomModal(state.room);
 $('#btnSettings').onclick = openSettingsModal;
+$('#btnTheme').onclick = toggleTheme;
 $('#btnCopyInvite').onclick = () => state.room && !state.room.archived && openInvite();
 $('#btnExportRoom').onclick = () => state.room && exportRoom(state.project);
 $('#btnRestoreRoom').onclick = () => restoreRoom();
@@ -2151,7 +2169,7 @@ async function loadAll(force){
   try {
     if (!state.repo) { try { const h = await api('/api/health'); state.repo = h.repo || ''; state.version = h.version || ''; } catch(_) {} }
     try { const st = await api('/api/settings'); if (st && !st.error) state.settings = Object.assign({}, state.settings, st); } catch(_) {}
-    applyAppearance();
+    applyAppearance(); renderThemeBtn();
     if (!isHall()) { const wantSort = getSortMode(state.project); if (SORT_UI[wantSort]) state.sortMode = wantSort; }
     await loadHallData();
     await loadRoomData();

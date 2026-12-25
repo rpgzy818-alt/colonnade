@@ -807,6 +807,26 @@ class ColonnadeTest(unittest.TestCase):
             core.join("@boss")
         self.assertEqual(ctx.exception.code, "reserved")
 
+    def test_chinese_names_agent_and_human(self):
+        # 成员名首字可以是中文
+        r = core.join("@产品经理", project="p1", role="产品经理")
+        self.assertEqual(r["name"], "@产品经理")
+        core.join("@老王", project="p1")
+        # 发消息给中文成员名
+        m = core.send("@alice", ["@产品经理", "@老王"], "中文名派活", project="p1")
+        self.assertEqual(m["to"], ["@产品经理", "@老王"])
+        # 人的称呼用中文，@中文称呼 等价 @human
+        core.set_human_name("老板")
+        self.assertEqual(core.display_name("@human"), "老板")
+        m2 = core.send("@老王", ["@老板"], "给老板的消息", project="p1")
+        self.assertEqual(m2["to"], ["@human"])
+        # 中文称呼不能和中文成员重名
+        with self.assertRaises(core.RuleError) as ctx:
+            core.set_human_name("老王")
+        self.assertEqual(ctx.exception.code, "dup_name")
+        # 中文名成员身份可用于 whoami / 收件校验
+        core.check_agent(core.connect(), "@产品经理")
+
     def test_settings_extended_defaults_and_roundtrip(self):
         s = core.get_settings()
         self.assertTrue(s["auto_expand"])

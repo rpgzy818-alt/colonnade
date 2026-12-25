@@ -26,7 +26,7 @@ KINDS = ("say", "ask", "handoff", "blocker")
 WIRE_OPS = ("claim", "progress", "done", "sync", "handoff", "block", "reopen")
 WIRE_MAX_PAYLOAD = 400
 STRICT_KINDS = ("ask", "handoff", "blocker")
-AGENT_RE = re.compile(r"^@[A-Za-z0-9][A-Za-z0-9_\-\u4e00-\u9fa5]{0,23}$")
+AGENT_RE = re.compile(r"^@[A-Za-z0-9\u4e00-\u9fa5][A-Za-z0-9_\-\u4e00-\u9fa5]{0,23}$")
 # 指针：file.md:120 / §5.6 / #88 / https://...
 POINTER_RE = re.compile(
     r"([\w\-./\u4e00-\u9fa5]+\.(?:md|py|js|ts|tsx|jsx|html|json|sql|txt|ya?ml|sh|go|rs|java):\d+"
