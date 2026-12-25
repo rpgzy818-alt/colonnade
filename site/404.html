@@ -10,12 +10,10 @@
 <link rel="canonical" href="__SITE__/">
 <link rel="icon" href="__SITE__/assets/favicon.svg" type="image/svg+xml">
 <style>
-@font-face{font-family:"Alibaba PuHuiTi";src:url("assets/fonts/alibaba-puhuiti-3-55-regular.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Alibaba PuHuiTi";src:url("assets/fonts/alibaba-puhuiti-3-75-semibold.woff2") format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"StellCn";src:url("assets/fonts/dingtalk-jinbuti-brand.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"StellEn";src:url("assets/fonts/dingtalk-sans-brand.woff2") format("woff2");font-weight:400;font-display:swap}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#F7F9FA;color:#101A18;font-family:"Alibaba PuHuiTi",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#F7F9FA;color:#101A18;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
 .wrap{width:100%;max-width:960px;margin:0 auto;padding:0 24px}
 header{height:64px;display:flex;align-items:center}
 .brand{display:flex;align-items:center;gap:12px;font-family:"StellCn","PingFang SC",sans-serif;font-weight:400;font-size:19px;letter-spacing:.02em;color:inherit;text-decoration:none}
@@ -23,7 +21,7 @@ header{height:64px;display:flex;align-items:center}
 .brand-mark svg{display:block;width:100%;height:100%}
 .brand small{font-family:"StellEn","DingTalk Sans","PingFang SC",sans-serif;font-size:11px;letter-spacing:.12em;color:#7D918D;font-weight:400;margin-left:2px}
 main{flex:1;display:flex;align-items:center;padding:64px 0 80px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5A6A67}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:inherit;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#5A6A67}
 .eyebrow::before{content:"";width:22px;height:1px;background:#F2A25C}
 h1{font-size:clamp(36px,6vw,54px);line-height:1.08;letter-spacing:-.04em;margin:20px 0 16px;font-weight:600}
 p{margin:0 0 30px;font-size:17px;color:#354641;max-width:32em}

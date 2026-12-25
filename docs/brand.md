@@ -51,10 +51,12 @@
 |---|---|---|
 | 中文标「回廊」 | **钉钉进步体 Regular** | 官网子集 `StellCn`；回廊 WebUI 内嵌同一子集 `ColonnadeCn`，离线字形一致 |
 | 英文标「COLONNADE」 | **DingTalk Sans Regular** | 与银海星遥英文标同一字库（钉钉进步体西文部分）；官网 `StellEn`、回廊内嵌 `ColonnadeEn`；全大写、字距 `.12em`，不加粗、不斜体、不用等宽字体 |
-| 官网正文 / 标题 / 宣传语 | **阿里巴巴普惠体 3.0**（Alibaba PuHuiTi） | 内嵌 55 Regular / 65 Medium / 75 Semibold；标题 600、正文 400 |
-| 回廊 WebUI 正文 | **系统无衬线字体栈** | A1 Web 标准：`-apple-system / PingFang SC / HarmonyOS Sans SC / Microsoft YaHei`；标题 600、正文 400；桌面工作台基准 14px |
-| 等宽 | `ui-monospace / SF Mono / Menlo` | 只用于命令、路径、代码、版本号等排印场景 |
+| 官网正文 / 标题 | **系统无衬线字体栈** | 按总规范 A1 Web 标准：`-apple-system / PingFang SC / HarmonyOS Sans SC / Microsoft YaHei`，不加载正文 Web 字体（已移除阿里巴巴普惠体内嵌）；字阶 Display 56 / H1 48 / H2 36 / H3 24 / Body 16 / Small 13 / Label 12，标题 600、正文 400、Label 600 + 字距 `.12em` |
+| 回廊 WebUI 正文 | **系统无衬线字体栈** | 同一 A1 字体栈；标题 600、正文 400；桌面工作台基准 14px |
+| 等宽 | `ui-monospace / SF Mono / Menlo` | 仅用于命令、路径、终端输出、代码与版本号；标签、导航、说明文字不用等宽 |
 | 回退顺序 | PingFang SC / 鸿蒙黑体 / 微软雅黑（中文）；系统无衬线（西文） | 字体不可得时按序降级，保持无衬线 |
+
+> 口径来源：总规范 P22「标准字体」区分品牌字标（钉钉进步体 / DingTalk Sans）与正文；P28「字阶体系」明确 A1 Web 页面一律用系统无衬线（标题 600、正文 400），不引入衬线体；P35「家族规则」字体属于共享层、不换。参考《西窗 Docket · 品牌与 Logo 规范 V1》：第 04 节只定义字标字体，正文字体另按 A1 Web 执行。
 
 ## 5. 标准组合（横版字标）
 
@@ -123,7 +125,7 @@
 
 - v0.1.31（2026-12-25，对齐总规范 V1 复核）：
   - 颜色改为「A1 色板为底 + 深底表面 / 中性灰阶派生」，删去「不新增色」的旧说法；宣发层四色不进入回廊产品与官网；
-  - 字体：英文标 COLONNADE 统一 DingTalk Sans Regular（官网 `StellEn` / 回廊内嵌 `ColonnadeEn`，字距 `.12em`）；回廊 WebUI 正文字体栈改回 A1 系统无衬线；官网正文仍为阿里巴巴普惠体 3.0；
+  - 字体：字标仍为钉钉进步体（中文「回廊」）+ DingTalk Sans Regular（英文 `COLONNADE`，官网 `StellEn` / 回廊内嵌 `ColonnadeEn`，字距 `.12em`）；官网与回廊 WebUI 正文统一按 A1 Web 用系统无衬线字体栈，官网移除阿里巴巴普惠体内嵌，标签类由等宽改为 Label（12px / 600 / `.12em`），等宽只留命令、路径、代码；
   - 尺寸：最低尺寸按总规范改为「纯图形标 ≥ 32px、横版组合宽 ≥ 120px、竖版组合高 ≥ 90px」，取消旧版 16px 下限；
   - 新增安全空间（≥ 0.5H）、八类禁用用法、A1 组件与动效落地对照、名称写法（`StellMera` 不写 `STELLMERA`）；
   - 官网 / 404 页脚落款由 `STELLMERA` 改为 `StellMera`，去掉暖白 `#F5F0E8` 与冷银 `#C9D2D8`；回廊 WebUI 圆角对齐 12 / 16 档、危险色对齐 A1 错误色 `#D92D20`、动效对齐 160 / 240ms 并支持减少动态效果；官网同步支持减少动态效果。
