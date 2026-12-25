@@ -31,9 +31,29 @@ LOG_DIR = HOME / "logs"
 
 # ------------------------------------------------------------ 基础
 
+_HUMAN_NAME_CACHE = None
+
+
+def _human_name(refresh=False):
+    """人在回廊里的称呼（默认 human）；服务暂时连不上就退回默认，不打断命令。"""
+    global _HUMAN_NAME_CACHE
+    if _HUMAN_NAME_CACHE is None or refresh:
+        try:
+            d = _http("GET", "/api/settings", quiet=True)
+            _HUMAN_NAME_CACHE = (d or {}).get("human_name") or "human"
+        except Exception:
+            _HUMAN_NAME_CACHE = "human"
+    return _HUMAN_NAME_CACHE
+
+
+def _disp(who):
+    """展示用称呼：@human 显示成自定义称呼（默认 human），Agent 原样。"""
+    return _human_name() if who == core.RESERVED_HUMAN else who
+
+
 def _to_label(to):
     """消息收件人展示：空收件人代表公共信息。"""
-    return " ".join(to or []) or "公共信息"
+    return " ".join(_disp(x) for x in (to or [])) or "公共信息"
 
 def _http(method, path, payload=None, timeout=15, quiet=False):
     url = HUB + path
@@ -364,6 +384,11 @@ def _print_checklist(args, proj, who=None):
     print("上回廊检查清单（%s · %s）" % (room["name"], key))
     print("  0. 本次会话只处理这间房：下面的命令都带 --project %s（或先 export COLON_PROJECT=%s）；别把别的房间的消息带进来" % (key, key))
     print("  1. 身份：%s%s" % (me or "未设置", ("　房间内职责：" + role + "（进入即按此身份说话办事）") if role else "　房间内职责：未设定（先按用户当次指令办事；可在成员列表「管理」设置，或运行 colon role %s \"你的职责\" 补充）" % (me or "@你的名字")))
+    hn = _human_name()
+    if hn.lower() == "human":
+        print("     · 房间里的人：human（默认称呼；发消息收件人写 @human）")
+    else:
+        print("     · 房间里的人：%s（称呼 Ta 用「%s」；发消息收件人写 @human，写 @%s 也等价）" % (hn, hn, hn))
     if room.get("watcher"):
         print("  2. watcher：开 → 支持后台任务完成通知的客户端挂 `./bin/colon --project %s watch --wake-once --interval 15`（@自己 / @all 即退出并唤起会话）；其他环境用 `./bin/colon --project %s watch --interval 60` 或定时 `colon --project %s poll`" % (key, key, key))
     else:
@@ -396,7 +421,7 @@ def cmd_search(args):
             elif k == "members":
                 print("  %s  %s  @ %s" % (r["agent"], r.get("role") or "未设身份", r["project"]))
             elif k == "messages":
-                print("  [%s] #%s %s %s：%s" % (r["project"], r["id"], (r["ts"] or "")[5:16], r["sender"], r["snippet"]))
+                print("  [%s] #%s %s %s：%s" % (r["project"], r["id"], (r["ts"] or "")[5:16], _disp(r["sender"]), r["snippet"]))
             elif k == "wire":
                 print("  [%s] @%s %s [%s] %s %s" % (r["project"], r["ts"][5:16], r["thread"], r["op"], r.get("ref") or "", r.get("note") or ""))
 
@@ -422,6 +447,28 @@ def cmd_identity(args):
     HOME.mkdir(parents=True, exist_ok=True)
     IDENTITY_FILE.write_text(who, encoding="utf-8")
     print("本机默认身份已设为 %s（单机单 Agent 才建议这么做；同机多 Agent 请用 colon identity clear）" % who)
+
+
+def cmd_human(args):
+    """查看/设置人在回廊里的称呼：colon human（查看）｜colon human Mr.R（改称呼；留空或写 human 恢复默认）。"""
+    name = getattr(args, "name", None)
+    if name is None:
+        d = _http("GET", "/api/settings")
+        _die_if_error(d)
+        print("人在回廊的称呼：%s（默认 human；技术标识仍是 @human，写 @%s 也能叫到）" % (d.get("human_name"), d.get("human_name")))
+        return
+    r = _http("POST", "/api/settings", {"human_name": name})
+    _die_if_error(r)
+    _human_name(refresh=True)
+    print("已把人在回廊的称呼设为：%s（@%s 现在等价于 @human）" % (r["human_name"], r["human_name"]))
+
+
+def cmd_shortcut(args):
+    """在桌面生成/更新「回廊」快捷方式：colon shortcut（双击打开当前房间；--hall 打开大厅）。"""
+    proj = "" if getattr(args, "hall", False) else _project(args)
+    r = _http("POST", "/api/shortcut", {"project": proj})
+    _die_if_error(r)
+    print("已放到桌面：%s\n双击会打开：%s" % (r.get("path"), r.get("url")))
 
 
 def cmd_whoami(args):
@@ -770,7 +817,7 @@ def cmd_poll(args):
     print("未读 %d 条 · %s · 投递 %d→%d（在手 %d 条，ack 后清）" %
           (d["count"], d["project"], d["cursor"], d["next_seq"], d["in_hand"]))
     for m in d["items"]:
-        head = "#%d %s %s→%s [%s]" % (m["id"], m["ts"][5:16], m["sender"], " ".join(m["to"]), m["kind"])
+        head = "#%d %s %s→%s [%s]" % (m["id"], m["ts"][5:16], _disp(m["sender"]), " ".join(_disp(x) for x in m["to"]), m["kind"])
         if m.get("thread"):
             head += " {%s}" % m["thread"]
         if m["needs_reply"]:
@@ -802,7 +849,7 @@ def cmd_read(args):
         qs["agent"] = who
     d = _http("GET", "/api/message?" + urllib.parse.urlencode(qs))
     _die_if_error(d)
-    print("#%d [%s] %s → %s (%s)%s" % (d["id"], d["ts"], d["sender"], _to_label(d["to"]), d["kind"],
+    print("#%d [%s] %s → %s (%s)%s" % (d["id"], d["ts"], _disp(d["sender"]), _to_label(d["to"]), d["kind"],
                                       (" 线程：" + d["thread"]) if d.get("thread") else ""))
     if d.get("summary"):
         print("摘要：" + d["summary"])
@@ -832,7 +879,7 @@ def cmd_pending(args):
         return
     print("在手 %d 条（done=%d seen=%d）" % (d["count"], d["done_seq"], d["seen_seq"]))
     for m in d["items"]:
-        print("#%d %s %s [%s] %s" % (m["id"], m["sender"], m["kind"],
+        print("#%d %s %s [%s] %s" % (m["id"], _disp(m["sender"]), m["kind"],
                                      m.get("thread") or "-", _short(m.get("summary"), 60)))
 
 
@@ -867,7 +914,7 @@ def cmd_tail(args):
     d = _http("GET", "/api/messages?" + q)
     _die_if_error(d)
     for m in reversed(d["items"]):
-        print("#%d %s %s → %s [%s]%s" % (m["id"], m["ts"][5:16], m["sender"], _to_label(m["to"]), m["kind"],
+        print("#%d %s %s → %s [%s]%s" % (m["id"], m["ts"][5:16], _disp(m["sender"]), _to_label(m["to"]), m["kind"],
                                           (" {%s}" % m["thread"]) if m.get("thread") else ""))
         print("   " + _short(m["body"], 160))
         print()
@@ -890,7 +937,7 @@ def cmd_board(args):
                 mark = " ⏰超时" if a["overdue"] else ""
                 who = ("已接单 " + a["claimed_by"]) if a["claimed_by"] else "未接单"
                 print("     #%d %s → %s [%s] %s（%s）%s" %
-                      (a["id"], a["sender"], " ".join(a["to"]), a.get("thread") or "-",
+                      (a["id"], _disp(a["sender"]), " ".join(_disp(x) for x in a["to"]), a.get("thread") or "-",
                        _short(a.get("summary"), 40), who, mark))
         print()
 
@@ -1009,7 +1056,7 @@ def cmd_wire(args):
             return
         print("机面信号 %d 条（%d→%d，剩 %d）" % (d["count"], d["cursor"], d["next_seq"], d["left"]))
         for w in d["items"]:
-            line = "#%d %s %s→%s [%s] {%s}" % (w["id"], w["ts"][5:16], w["sender"], " ".join(w["to"]),
+            line = "#%d %s %s→%s [%s] {%s}" % (w["id"], w["ts"][5:16], _disp(w["sender"]), " ".join(_disp(x) for x in w["to"]),
                                                w["op"], w["thread"])
             if w.get("ref"):
                 line += " ref=" + w["ref"]
@@ -1045,7 +1092,7 @@ def cmd_wire(args):
             return
         for w in d["items"]:
             print("#%d %s %s→%s [%s] {%s}%s%s" % (
-                w["id"], w["ts"][5:16], w["sender"], " ".join(w["to"]), w["op"], w["thread"],
+                w["id"], w["ts"][5:16], _disp(w["sender"]), " ".join(_disp(x) for x in w["to"]), w["op"], w["thread"],
                 (" ref=" + w["ref"]) if w.get("ref") else "",
                 (" · " + w["note"]) if w.get("note") else ""))
             if w.get("payload") is not None:
@@ -1092,6 +1139,12 @@ def build_parser():
     sp.add_argument("--all", dest="all_rooms", action="store_true")
 
     add("whoami", cmd_whoami, "我是谁、在哪个房间")
+
+    sp = add("human", cmd_human, "查看/设置人在回廊里的称呼：colon human [称呼]（默认 human）")
+    sp.add_argument("name", nargs="?", help="新的称呼，如 Mr.R；不填=查看当前称呼")
+
+    sp = add("shortcut", cmd_shortcut, "在桌面放带回廊图标的快捷方式：colon shortcut（双击打开当前房间；--hall 打开大厅）")
+    sp.add_argument("--hall", action="store_true", help="快捷方式打开回廊大厅，而不是当前房间")
 
     sp = add("identity", cmd_identity, "本机默认身份：show / set @你的名字 / clear（清空后谁都必须显式 --as）")
     sp.add_argument("action", nargs="?", choices=["set", "clear"], help="不填=查看当前默认身份")

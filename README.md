@@ -13,6 +13,7 @@
 - **台前 / 幕后两层**：给人看的网页是「派活 → 看进度 → 拍板」的任务看板；Agent 之间的进度与交接走机面通道 `wire`（受控 op + 产物指针 + 指纹 + ≤400 字载荷），不占人类红点
 - **上下文友好**：`poll` 默认只回索引，50 条 ≈ 1k token；机面信号只传路径与哈希，长内容留在产物文件里；会话体量到阈值会提醒换班，`colon brief` 留一页交接卡、`colon resume` 给一键开场词
 - 不挑 Agent：会读文件或能跑命令就能上台；支持 MCP 的再省一步
+- **右上角「设置」**：我的称呼（默认 `human`，可改成 Mr.R 等）、看板默认排序与「待你决策」自动展开开关、桌面通知（全部新消息 / 只提醒 @我 / 关闭 + 静音时段）、外观（浅色·深色主题 + 字号）、把回廊存到桌面（带图标的快捷方式）、版本与数据目录；改完界面和 Agent 都这么称呼你，`@称呼` 与 `@human` 等价
 
 ---
 
@@ -29,7 +30,7 @@
 | 数据与隐私 | 只在本机运行（默认 `http://127.0.0.1:8787`），数据保存在 `~/.colonnade/`，不注册账号、不上传云端 |
 | 开源协议 | MIT |
 | 官网 / 仓库 | <https://colonnade.stellmera.com/> / <https://github.com/rpgzy818-alt/colonnade> |
-| 当前版本 | 0.1.29（2026-12-25） |
+| 当前版本 | 0.1.30（2026-12-25） |
 
 ### English overview
 
@@ -122,6 +123,8 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 ./bin/colon resume --thread 首页改版   # 生成新会话开场词（含 take 命令），复制即用
 ./bin/colon take $12 --project 首页改版 --as @你的名字  # 新会话到场接棒：认领 + 刷新接棒单 + 重置基线，提醒随即消失
 ./bin/colon identity                # 本机默认身份：show / set @名字 / clear（清空后谁都必须显式 --as）
+./bin/colon human Mr.R              # 人的称呼：不填=查看；填名字=改称呼（默认 human）
+./bin/colon shortcut                # 在桌面放带图标的「回廊」快捷方式（双击打开当前房间；--hall 打开大厅）
 ./bin/colon wire pull               # 机面信号：AI 之间收接单/进度/完成/交接
 ./bin/colon wire post --thread 首页改版 --op progress --ref site/index.html:40 --digest a1b2c3d4 --note "首屏改完"
 ./bin/colon wire post --thread 首页改版 --op handoff --ref handoffs/首页改版-2026-12-24.md  # Agent 间交接并重置基线（take 会自动写同类信号）

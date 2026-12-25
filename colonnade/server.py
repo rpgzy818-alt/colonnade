@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, core
+from . import __version__, core, shortcut
 
 BASE = Path(__file__).resolve().parent
 UPLOAD_DIR = core.HOME / "uploads"
@@ -30,8 +30,29 @@ NOTIFY_ON = os.environ.get("COLON_NOTIFY", "1") == "1"
 _last_notified = 0
 
 
+def _notify_cfg():
+    """读通知设置：mode（all/mention/off）、静音起止 HH:MM（都空=不静音）。读不到就当全开。"""
+    try:
+        s = core.get_settings()
+        return s.get("notify_mode", "all"), s.get("quiet_start") or "", s.get("quiet_end") or ""
+    except Exception:
+        return "all", "", ""
+
+
+def _in_quiet(qs, qe):
+    if not qs or not qe:
+        return False
+    now = time.strftime("%H:%M")
+    if qs <= qe:                      # 同一天内，如 13:00–14:00
+        return qs <= now < qe
+    return now >= qs or now < qe      # 跨零点，如 22:30–08:00
+
+
 def notify(title, text):
     if not NOTIFY_ON:
+        return
+    mode, qs, qe = _notify_cfg()
+    if mode == "off" or _in_quiet(qs, qe):
         return
     try:
         if os.name == "nt":
@@ -43,27 +64,49 @@ def notify(title, text):
         pass
 
 
+def _max_msg_id():
+    conn = core.connect()
+    try:
+        row = conn.execute("SELECT MAX(id) m FROM messages").fetchone()
+        return row["m"] or 0
+    finally:
+        conn.close()
+
+
 def watcher():
     global _last_notified
     while True:
         try:
-            b = core.board()
-            names, total_new = [], 0
-            for p in b["projects"]:
-                for a in p["agents"]:
-                    if a["kind"] == "agent" and a["unclaimed_new"]:
-                        total_new += a["unclaimed_new"]
-                        names.append(a["label"])
-            newest = 0
-            conn = core.connect()
-            try:
-                row = conn.execute("SELECT MAX(id) m FROM messages").fetchone()
-                newest = row["m"] or 0
-            finally:
-                conn.close()
-            if total_new and newest > _last_notified:
-                notify("回廊 Colonnade", "%d 条未读（%s）" % (total_new, "、".join(sorted(set(names)))))
-                _last_notified = newest
+            mode, qs, qe = _notify_cfg()
+            if mode == "off" or _in_quiet(qs, qe):
+                # 关闭或静音时段：不弹通知，游标追到最新，恢复后不补弹历史消息
+                _last_notified = max(_last_notified, _max_msg_id())
+            elif mode == "mention":
+                # 只提醒 @human / @all 的新消息（自己发的不算）
+                conn = core.connect()
+                try:
+                    rows = conn.execute(
+                        "SELECT id, sender FROM messages WHERE id > ? AND sender != ? "
+                        "AND (to_json LIKE ? OR to_json LIKE ?) ORDER BY id ASC",
+                        (_last_notified, core.RESERVED_HUMAN, '%"@human"%', '%"@all"%')).fetchall()
+                finally:
+                    conn.close()
+                if rows:
+                    names = sorted(set(r["sender"] for r in rows))
+                    notify("回廊 Colonnade", "%d 条 @你 的新消息（%s）" % (len(rows), "、".join(names)))
+                _last_notified = max(_last_notified, _max_msg_id())
+            else:
+                b = core.board()
+                names, total_new = [], 0
+                for p in b["projects"]:
+                    for a in p["agents"]:
+                        if a["kind"] == "agent" and a["unclaimed_new"]:
+                            total_new += a["unclaimed_new"]
+                            names.append(a["label"])
+                newest = _max_msg_id()
+                if total_new and newest > _last_notified:
+                    notify("回廊 Colonnade", "%d 条未读（%s）" % (total_new, "、".join(sorted(set(names)))))
+                    _last_notified = newest
         except Exception:
             pass
         time.sleep(NOTIFY_INTERVAL)
@@ -213,6 +256,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"items": core.list_projects()})
             if u.path == "/api/agents":
                 return self._json({"items": core.list_agents()})
+            if u.path == "/api/settings":
+                return self._json(core.get_settings())
+            if u.path == "/api/shortcut":
+                return self._json({"ok": True, "path": str(shortcut.shortcut_path()),
+                                   "exists": shortcut.shortcut_exists()})
             if u.path == "/api/poll":
                 return self._json(core.poll(q.get("agent") or "", q.get("project") or "default",
                                             limit=int(q.get("limit", 20)), mode=q.get("mode", "index"),
@@ -261,6 +309,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._upload()
         b = self._body()
         try:
+            if u.path == "/api/settings":
+                return self._json(core.update_settings(b))
+            if u.path == "/api/shortcut":
+                url = "http://127.0.0.1:%d/" % PORT
+                proj = (b.get("project") or "").strip()
+                if proj and "/" not in proj and "?" not in proj and "&" not in proj:
+                    url += "?project=" + proj
+                return self._json(shortcut.install(url))
             if u.path == "/api/send":
                 refs = [x for x in (ingest_ref(r) for r in (b.get("refs") or [])) if x]
                 send_to = b.get("to")

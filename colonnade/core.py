@@ -17,6 +17,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from . import __version__
+
 HOME = Path(os.environ.get("COLON_HOME", Path.home() / ".colonnade"))
 DB_PATH = Path(os.environ.get("COLON_DB", str(HOME / "colonnade.db")))
 
@@ -199,6 +201,13 @@ CREATE TABLE IF NOT EXISTS task_meta_audit (
   new        TEXT,
   actor      TEXT
 );
+
+-- 全局设置（不分房间）：人的称呼 human_name、看板默认排序 sort_default、桌面通知 notify
+CREATE TABLE IF NOT EXISTS settings (
+  key     TEXT PRIMARY KEY,
+  value   TEXT,
+  updated TEXT
+);
 """
 
 
@@ -224,9 +233,180 @@ def init_db():
         conn.execute("INSERT INTO projects(key, name, root, created) VALUES(?,?,?,?)",
                      ("default", "大厅", None, now))
     conn.execute("INSERT OR IGNORE INTO agents(name, kind, label, created, last_seen) VALUES(?,?,?,?,?)",
-                 (RESERVED_HUMAN, "human", "我", now, now))
+                 (RESERVED_HUMAN, "human", DEFAULT_HUMAN_NAME, now, now))
+    # 老库：人的显示名从旧的「我」迁到默认 human；已自定义过的称谓（settings 里有值）不动
+    if not conn.execute("SELECT 1 FROM settings WHERE key='human_name'").fetchone():
+        conn.execute("UPDATE agents SET label=? WHERE name=? AND (label IS NULL OR label='' OR label='我')",
+                     (DEFAULT_HUMAN_NAME, RESERVED_HUMAN))
     conn.commit()
     conn.close()
+
+
+# ---------------------------------------------------------------- 全局设置 / 人的称呼
+
+DEFAULT_HUMAN_NAME = "human"
+HUMAN_NAME_MAX = 20
+SORT_MODES = ("latest", "priority", "manual")
+NOTIFY_MODES = ("all", "mention", "off")
+THEMES = ("light", "dark")
+FONT_SIZES = ("s", "m", "l")
+DEFAULT_SETTINGS = {
+    "human_name": DEFAULT_HUMAN_NAME, "sort_default": "latest",
+    "auto_expand": "1",
+    "notify_mode": "all", "quiet_start": "", "quiet_end": "",
+    "theme": "light", "font_size": "m",
+}
+HHMM_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _ensure_settings(conn):
+    conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated TEXT)")
+
+
+def get_setting(key, default=None):
+    conn = connect()
+    try:
+        _ensure_settings(conn)
+        row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    finally:
+        conn.close()
+    if row is None or row["value"] is None:
+        return DEFAULT_SETTINGS.get(key, default)
+    return row["value"]
+
+
+def _save_setting(conn, key, value):
+    conn.execute(
+        "INSERT INTO settings(key, value, updated) VALUES(?,?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated",
+        (key, str(value), now_str()))
+
+
+def human_name():
+    """人在回廊里的称呼（默认 human）。界面与 Agent 都这么称呼人；技术标识仍是 @human。"""
+    v = (get_setting("human_name") or "").strip()
+    return v or DEFAULT_HUMAN_NAME
+
+
+def display_name(agent):
+    """展示用名称：人显示成自定义称呼，Agent 原样。"""
+    return human_name() if agent == RESERVED_HUMAN else agent
+
+
+def set_human_name(name):
+    """设置人的称呼：留空或 @ 开头都会规整；不能和已登记成员重名。"""
+    nm = (name or "").strip()
+    if nm.startswith("@"):
+        nm = nm[1:].strip()
+    if not nm:
+        nm = DEFAULT_HUMAN_NAME
+    if len(nm) > HUMAN_NAME_MAX:
+        raise RuleError("bad_human_name", "称呼最多 %d 个字" % HUMAN_NAME_MAX, "例如：Mr.R、Boss、老王")
+    if re.search(r"[\s@<>\"\'`\\/]", nm):
+        raise RuleError("bad_human_name", "称呼里不能有空格、@、引号或斜杠", "例如：Mr.R、Boss、老王")
+    conn = connect()
+    try:
+        _ensure_settings(conn)
+        row = conn.execute("SELECT name FROM agents WHERE name != ? AND lower(name)=lower(?)",
+                           (RESERVED_HUMAN, "@" + nm)).fetchone()
+        if row:
+            raise RuleError("dup_name", "称呼和已登记成员重名：%s" % row["name"], "换个称呼，避免 @ 提人时混淆")
+        _save_setting(conn, "human_name", nm)
+        conn.execute(
+            "INSERT INTO agents(name, kind, label, created, last_seen) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(name) DO UPDATE SET label=excluded.label, last_seen=excluded.last_seen",
+            (RESERVED_HUMAN, "human", nm, now_str(), now_str()))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "human_name": nm}
+
+
+def get_settings():
+    """全局设置一览（给 WebUI / CLI 用）。"""
+    conn = connect()
+    try:
+        _ensure_settings(conn)
+        rows = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings").fetchall()}
+    finally:
+        conn.close()
+    hnm = (rows.get("human_name") or "").strip() or DEFAULT_HUMAN_NAME
+    sort = rows.get("sort_default") if rows.get("sort_default") in SORT_MODES else "latest"
+    # 通知模式：新键 notify_mode；兼容 0.1.30 早先的布尔键 notify
+    nmode = rows.get("notify_mode")
+    if nmode not in NOTIFY_MODES:
+        legacy = rows.get("notify")
+        nmode = "all" if (legacy is None or legacy == "1") else "off"
+    qs = rows.get("quiet_start") or ""
+    qe = rows.get("quiet_end") or ""
+    if not (HHMM_RE.match(qs) and HHMM_RE.match(qe)):
+        qs, qe = "", ""   # 静音时段要两个时间都填才生效
+    theme = rows.get("theme") if rows.get("theme") in THEMES else "light"
+    fsize = rows.get("font_size") if rows.get("font_size") in FONT_SIZES else "m"
+    return {"human_name": hnm, "sort_default": sort,
+            "auto_expand": (rows.get("auto_expand", "1") != "0"),
+            "notify_mode": nmode, "notify": nmode != "off",
+            "quiet_start": qs, "quiet_end": qe,
+            "theme": theme, "font_size": fsize,
+            "version": __version__, "home": str(HOME)}
+
+
+def _truthy(v):
+    return v in (True, 1, "1", "true", "on", "yes")
+
+
+def update_settings(payload):
+    """更新全局设置（只改传入的字段）。
+
+    可改字段：human_name / sort_default / auto_expand / notify_mode（all·mention·off，兼容旧 notify 布尔）
+    / quiet_start / quiet_end（HH:MM，两个都填才生效）/ theme（light·dark）/ font_size（s·m·l）。
+    """
+    payload = payload or {}
+    if "human_name" in payload and payload["human_name"] is not None:
+        set_human_name(payload["human_name"])
+    updates = {}
+    if "sort_default" in payload and payload["sort_default"] is not None:
+        v = str(payload["sort_default"]).strip()
+        if v not in SORT_MODES:
+            raise RuleError("bad_sort", "默认排序只能是 latest / priority / manual",
+                            "可选：最新动态 latest、优先级 priority、手动排序 manual")
+        updates["sort_default"] = v
+    if "auto_expand" in payload and payload["auto_expand"] is not None:
+        updates["auto_expand"] = "1" if _truthy(payload["auto_expand"]) else "0"
+    if "notify_mode" in payload and payload["notify_mode"] is not None:
+        v = str(payload["notify_mode"]).strip()
+        if v not in NOTIFY_MODES:
+            raise RuleError("bad_notify", "通知模式只能是 all / mention / off",
+                            "可选：全部新消息 all、只提醒 @我 mention、关闭 off")
+        updates["notify_mode"] = v
+    elif "notify" in payload and payload["notify"] is not None:
+        updates["notify_mode"] = "all" if _truthy(payload["notify"]) else "off"
+    for k, label in (("quiet_start", "静音开始时间"), ("quiet_end", "静音结束时间")):
+        if k in payload and payload[k] is not None:
+            v = str(payload[k]).strip()
+            if v and not HHMM_RE.match(v):
+                raise RuleError("bad_quiet", "%s格式不对，要 HH:MM（如 22:30），留空=不静音" % label)
+            updates[k] = v
+    if "theme" in payload and payload["theme"] is not None:
+        v = str(payload["theme"]).strip()
+        if v not in THEMES:
+            raise RuleError("bad_theme", "主题只能是 light / dark")
+        updates["theme"] = v
+    if "font_size" in payload and payload["font_size"] is not None:
+        v = str(payload["font_size"]).strip()
+        if v not in FONT_SIZES:
+            raise RuleError("bad_font", "字号只能是 s / m / l")
+        updates["font_size"] = v
+    if updates:
+        conn = connect()
+        try:
+            _ensure_settings(conn)
+            for k, v in updates.items():
+                _save_setting(conn, k, v)
+            conn.commit()
+        finally:
+            conn.close()
+    return get_settings()
 
 
 # ---------------------------------------------------------------- 项目
@@ -402,6 +582,11 @@ def export_room_md(key):
         conn.close()
     d = tasks(key)
     task_by_thread = {t["thread"]: t for t in d["tasks"]}
+    hname = human_name()
+
+    def _dn(a):
+        return hname if a == RESERVED_HUMAN else a
+
     lines = ["# 回廊 Colonnade · 房间会话记录导出", ""]
     lines.append("- 房间：%s（%s）" % (proj.get("name") or key, key))
     lines.append("- 导出时间：%s" % now_str())
@@ -443,16 +628,16 @@ def export_room_md(key):
         items.sort(key=lambda x: (x[1], 0 if x[0] == "m" else 1, x[2]))
         for kind, _ts, _id, it in items:
             if kind == "m":
-                to = " ".join(it.get("to") or []) or "（公共信息）"
+                to = " ".join(_dn(x) for x in (it.get("to") or [])) or "（公共信息）"
                 lines.append("- **#%s** %s · %s → %s（%s）" % (
-                    it.get("id"), it.get("ts"), it.get("sender"), to, it.get("kind")))
+                    it.get("id"), it.get("ts"), _dn(it.get("sender")), to, it.get("kind")))
                 for ln in (it.get("body") or "").splitlines() or [""]:
                     lines.append("  > %s" % ln)
             else:
                 extra = " · ".join(x for x in [("ref=%s" % it.get("ref")) if it.get("ref") else "",
                                                ("note=%s" % it.get("note")) if it.get("note") else ""] if x)
                 lines.append("- *[协作信号 #%s]* %s · %s → %s · **%s**%s" % (
-                    it.get("id"), it.get("ts"), it.get("sender"), " ".join(it.get("to") or []),
+                    it.get("id"), it.get("ts"), _dn(it.get("sender")), " ".join(_dn(x) for x in (it.get("to") or [])),
                     it.get("op"), (" · " + extra) if extra else ""))
         lines.append("")
     return {"ok": True, "key": key, "room": proj.get("name") or key,
@@ -749,6 +934,8 @@ def join(name, kind="agent", label=None, project=None, role=None):
         raise RuleError("bad_name", "名字不合法：%r" % name, "形如 @claude / @trae / @qwen，@ 开头，2-24 位字母数字中文连字符")
     if name == RESERVED_HUMAN and kind != "human":
         raise RuleError("reserved", "@human 是保留给网页端真人的身份，agent 请换个名字")
+    if kind != "human" and name.lstrip("@").casefold() == human_name().casefold():
+        raise RuleError("reserved", "@%s 是人在回廊里的称呼，agent 请换个名字" % human_name())
     role = (role or "").strip() or None
     if role and len(role) > 40:
         raise RuleError("bad_role", "房间内身份最多 40 字")
@@ -847,10 +1034,14 @@ def _check_to(conn, to, pid=None, allow_public=False):
             return []
         to = ["@all"]
     out = []
+    h_alias = "@" + human_name().casefold()
     for t in to:
         if t == "@all":
             out.append(t)
             continue
+        # 人的称呼别名：写 @Mr.R 等价于 @human（怎么称呼人，就怎么写都能叫到人）
+        if t.casefold() == h_alias:
+            t = RESERVED_HUMAN
         if not AGENT_RE.match(t):
             raise RuleError("bad_to", "收件人不合法：%s" % t)
         if not conn.execute("SELECT 1 FROM agents WHERE name=?", (t,)).fetchone():

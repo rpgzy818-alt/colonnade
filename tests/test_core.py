@@ -33,7 +33,7 @@ class ColonnadeTest(unittest.TestCase):
             conn.execute("DELETE FROM wire_cursors")
         except Exception:
             pass
-        for tbl in ("task_meta", "task_meta_audit"):
+        for tbl in ("task_meta", "task_meta_audit", "settings"):
             try:
                 conn.execute("DELETE FROM " + tbl)
             except Exception:
@@ -758,6 +758,96 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(cm.exception.code, "room_archived")
         core.restore_project("p1")
         self.assertTrue(core.take_task("p1", "$%d" % tid2, "@bob")["ok"])
+
+    # ---------- 人的称呼 / 全局设置 ----------
+    def test_human_name_default_and_settings(self):
+        self.assertEqual(core.human_name(), "human")
+        s = core.get_settings()
+        self.assertEqual(s["human_name"], "human")
+        self.assertEqual(s["sort_default"], "latest")
+        self.assertTrue(s["notify"])
+        self.assertIn("version", s)
+        r = core.update_settings({"human_name": "Mr.R", "sort_default": "priority", "notify": False})
+        self.assertEqual(r["human_name"], "Mr.R")
+        self.assertEqual(r["sort_default"], "priority")
+        self.assertFalse(r["notify"])
+        self.assertEqual(core.human_name(), "Mr.R")
+        with self.assertRaises(core.RuleError):
+            core.update_settings({"sort_default": "whatever"})
+        # 留空恢复默认
+        core.update_settings({"human_name": "  "})
+        self.assertEqual(core.human_name(), "human")
+        self.assertEqual(core.get_settings()["sort_default"], "priority")
+
+    def test_human_name_validation(self):
+        with self.assertRaises(core.RuleError):
+            core.set_human_name("有 空格")
+        with self.assertRaises(core.RuleError):
+            core.set_human_name("x" * 21)
+        with self.assertRaises(core.RuleError) as ctx:
+            core.set_human_name("@alice")
+        self.assertEqual(ctx.exception.code, "dup_name")
+
+    def test_human_name_alias_and_display(self):
+        core.set_human_name("Mr.R")
+        # 写 @Mr.R 等价于 @human（大小写不敏感）
+        r = core.send("@alice", ["@mr.r"], "给 Mr.R 的消息", project="p1")
+        self.assertEqual(r["to"], ["@human"])
+        self.assertEqual(core.read(r["id"], project="p1")["to"], ["@human"])
+        self.assertEqual(core.display_name("@human"), "Mr.R")
+        self.assertEqual(core.display_name("@bob"), "@bob")
+        # 导出里人的称呼显示为 Mr.R
+        md = core.export_room_md("p1")["markdown"]
+        self.assertIn("Mr.R", md)
+        # 新成员不能和人的称呼重名（带点的称呼先被成员名规则拦住，纯字母数字的走重名规则）
+        with self.assertRaises(core.RuleError):
+            core.join("@mr.r")
+        core.set_human_name("Boss")
+        with self.assertRaises(core.RuleError) as ctx:
+            core.join("@boss")
+        self.assertEqual(ctx.exception.code, "reserved")
+
+    def test_settings_extended_defaults_and_roundtrip(self):
+        s = core.get_settings()
+        self.assertTrue(s["auto_expand"])
+        self.assertEqual(s["notify_mode"], "all")
+        self.assertEqual((s["quiet_start"], s["quiet_end"]), ("", ""))
+        self.assertEqual(s["theme"], "light")
+        self.assertEqual(s["font_size"], "m")
+        r = core.update_settings({"auto_expand": False, "notify_mode": "mention",
+                                  "quiet_start": "22:30", "quiet_end": "08:00",
+                                  "theme": "dark", "font_size": "l"})
+        self.assertFalse(r["auto_expand"])
+        self.assertEqual(r["notify_mode"], "mention")
+        self.assertEqual(r["quiet_start"], "22:30")
+        self.assertEqual(r["quiet_end"], "08:00")
+        self.assertEqual(r["theme"], "dark")
+        self.assertEqual(r["font_size"], "l")
+
+    def test_settings_extended_validation(self):
+        for bad in ({"notify_mode": "x"}, {"quiet_start": "25:00"}, {"quiet_end": "8:00"},
+                    {"theme": "blue"}, {"font_size": "xl"}):
+            with self.assertRaises(core.RuleError):
+                core.update_settings(bad)
+        # 只有一段时间不算静音：get_settings 里当没填
+        core.update_settings({"quiet_start": "22:00", "quiet_end": ""})
+        s = core.get_settings()
+        self.assertEqual((s["quiet_start"], s["quiet_end"]), ("", ""))
+        r = core.update_settings({"quiet_start": "", "quiet_end": ""})
+        self.assertEqual((r["quiet_start"], r["quiet_end"]), ("", ""))
+
+    def test_settings_legacy_notify_migration(self):
+        conn = core.connect()
+        try:
+            core._ensure_settings(conn)
+            conn.execute("DELETE FROM settings WHERE key IN ('notify_mode','notify')")
+            conn.execute("INSERT OR REPLACE INTO settings(key,value,updated) VALUES ('notify','0','')")
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(core.get_settings()["notify_mode"], "off")
+        r = core.update_settings({"notify": True})
+        self.assertEqual(r["notify_mode"], "all")
 
     def test_db_path_follows_env_after_import(self):
         """导入 core 后才设置 COLON_DB，也必须连到隔离库，不能误写默认库。"""
