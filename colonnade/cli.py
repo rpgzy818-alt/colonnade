@@ -120,6 +120,14 @@ def _identity(args, required=True):
     return who
 
 
+def _task_actor(args):
+    """派单/收尾/催办的署名：显式 --as 或 COLON_AGENT 记为 Agent；没显式署名一律记人类（不读本机 identity，避免冒名）。"""
+    who = (getattr(args, "as_", None) or os.environ.get("COLON_AGENT") or "").strip()
+    if not who:
+        return core.RESERVED_HUMAN
+    return who if who.startswith("@") else "@" + who
+
+
 def _explicit_project(args):
     """本次调用里人/Agent 亲口点名的房间：--project 或 COLON_PROJECT；没有就是 None。"""
     return getattr(args, "project", None) or os.environ.get("COLON_PROJECT") or None
@@ -1000,13 +1008,12 @@ def cmd_task(args):
                tk.get("priority"), tk.get("rank"), tk.get("version")))
         return
     if args.action == "new":
-        who = _identity(args, required=False)
-        actor = who or core.RESERVED_HUMAN
+        actor = _task_actor(args)
         if not args.arg:
             print("用法：colon task new \"要办的事\" --to @claude [--detail 说明] [--ref 文件:行]", file=sys.stderr)
             raise SystemExit(2)
         payload = {"title": args.arg, "to": args.to, "detail": args.detail or "",
-                   "project": project, "ref": args.ref}
+                   "project": project, "ref": args.ref, "actor": actor}
         r = _http("POST", "/api/task/new", payload)
         _die_if_error(r)
         print("已派单 #%d → %s ｜ thread：%s" % (r["id"], " ".join(r["to"]), r.get("thread")))
@@ -1016,7 +1023,7 @@ def cmd_task(args):
         if not thread:
             print("用法：colon task done --thread <thread>", file=sys.stderr)
             raise SystemExit(2)
-        r = _http("POST", "/api/task/done", {"thread": thread, "project": project})
+        r = _http("POST", "/api/task/done", {"thread": thread, "project": project, "actor": _task_actor(args)})
         _die_if_error(r)
         print("已收尾：%s（关闭 %d 条未答复）" % (r["thread"], r.get("resolved", 0)))
         return
@@ -1025,7 +1032,7 @@ def cmd_task(args):
         if not thread:
             print("用法：colon task reopen --thread <thread>", file=sys.stderr)
             raise SystemExit(2)
-        r = _http("POST", "/api/task/reopen", {"thread": thread, "project": project})
+        r = _http("POST", "/api/task/reopen", {"thread": thread, "project": project, "actor": _task_actor(args)})
         _die_if_error(r)
         print("已重新唤起：%s → %s" % (r["thread"], " ".join(r.get("to") or [])))
         return
@@ -1038,7 +1045,8 @@ def cmd_task(args):
             print("✗ 找不到这件事：%s" % (thread or "（空）"), file=sys.stderr)
             raise SystemExit(2)
         to = t.get("owner") or "@all"
-        r = _http("POST", "/api/task/nudge", {"thread": thread, "to": to, "project": project})
+        r = _http("POST", "/api/task/nudge", {"thread": thread, "to": to, "project": project,
+                                             "actor": _task_actor(args)})
         _die_if_error(r)
         print("已催 %s 同步进度（thread：%s）" % (to, thread))
 

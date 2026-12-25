@@ -367,7 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/task/new":
                 return self._json(core.dispatch_human(
                     b.get("title") or "", b.get("to") or "", detail=b.get("detail") or "",
-                    project=b.get("project") or "default", ref=b.get("ref")))
+                    project=b.get("project") or "default", ref=b.get("ref"),
+                    actor=b.get("actor") or core.RESERVED_HUMAN))
             if u.path == "/api/task/brief":
                 return self._json(core.generate_brief(
                     project=b.get("project") or "default", ref=b.get("ref") or b.get("thread") or "",
@@ -386,12 +387,14 @@ class Handler(BaseHTTPRequestHandler):
                     expected_version=b.get("expected_version"),
                     actor=b.get("actor") or core.RESERVED_HUMAN))
             if u.path == "/api/task/done":
-                return self._json(core.resolve_thread(b.get("thread") or "", b.get("project") or "default"))
+                return self._json(core.resolve_thread(b.get("thread") or "", b.get("project") or "default",
+                                                     actor=b.get("actor") or core.RESERVED_HUMAN))
             if u.path == "/api/task/reopen":
                 return self._json(core.reopen_thread(b.get("thread") or "", b.get("project") or "default",
+                                                    actor=b.get("actor") or core.RESERVED_HUMAN,
                                                     note=b.get("note")))
             if u.path == "/api/task/nudge":
-                r = core.send(core.RESERVED_HUMAN, b.get("to") or "@all",
+                r = core.send(b.get("actor") or core.RESERVED_HUMAN, b.get("to") or "@all",
                               b.get("text") or "请同步一下这件事的进度（一句话 + 指针即可）。",
                               kind="say", thread=b.get("thread"), project=b.get("project") or "default",
                               summary="催进度")

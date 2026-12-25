@@ -1990,8 +1990,9 @@ def tasks(project="default", sort="latest"):
 MAX_TITLE = 24
 
 
-def dispatch_human(title, to, detail="", project="default", ref=None):
-    """人面「派一件事」：短标题（≤24 字）+ 选执行者 → 一条带 thread 的 ask。人在规则之上，不要求指针。"""
+def dispatch_human(title, to, detail="", project="default", ref=None, actor=None):
+    """派一件事（人面 / `colon task new`）：短标题（≤24 字）+ 选执行者 → 一条带 thread 的 ask。
+    actor 缺省记人类；Agent 从 CLI `--as @xxx task new` 派单时记该 Agent，不冒名人类。"""
     title = (title or "").strip()
     if not title:
         raise RuleError("empty_title", "先写清楚要办什么事")
@@ -2007,8 +2008,9 @@ def dispatch_human(title, to, detail="", project="default", ref=None):
         raise RuleError("no_to", "任务要有执行者", "选择至少一名成员，或写 @all 发给全员")
     thread = flat  # 标题已是短标题，不再截断；thread = 短标题
     body = (detail or "").strip() or title
-    r = send(RESERVED_HUMAN, tos, body, kind="ask", thread=thread, project=project,
-             refs=[ref] if ref else None, summary=flat)
+    # 派单入口已自校验标题/执行者；沿用「派单不要求指针」口径，Agent 用 task new 也不会被指针规则拦下
+    r = send(actor or RESERVED_HUMAN, tos, body, kind="ask", thread=thread, project=project,
+             refs=[ref] if ref else None, summary=flat, force=True)
     r["thread"] = thread
     return r
 
@@ -2064,8 +2066,9 @@ def reopen_thread(thread, project="default", actor=None, note=None):
         conn.close()
     to = [owner] if owner else ["@all"]
     body = (note or "").strip() or "任务重新唤起：请继续跟进并同步最新进展。"
-    m = send(RESERVED_HUMAN, to, body, kind="say", thread=thread, project=project, summary="重新唤起")
-    wire_post(RESERVED_HUMAN, to, thread, "reopen", note=body[:120], project=project)
+    sender = actor or RESERVED_HUMAN
+    m = send(sender, to, body, kind="say", thread=thread, project=project, summary="重新唤起")
+    wire_post(sender, to, thread, "reopen", note=body[:120], project=project)
     return {"ok": True, "thread": thread, "reopened": True, "to": to, "id": m.get("id")}
 
 

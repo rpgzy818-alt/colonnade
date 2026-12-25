@@ -257,6 +257,49 @@ class ColonnadeTest(unittest.TestCase):
         self.assertEqual(t["status"], "doing")  # 重新唤起后回到进行中
         self.assertEqual(t["owner"], "@bob")
 
+    def test_dispatch_resolve_reopen_actor_attribution(self):
+        # Agent 从 CLI --as 派单：消息署名该 Agent，不冒名人类
+        r = core.dispatch_human("Agent 派单署名校验", "@bob", project="p1", actor="@alice")
+        last = [x for x in core.messages(project="p1") if x["thread"] == r["thread"]][0]
+        self.assertEqual(last["sender"], "@alice")
+        # 缺省（人面 / 不传 --as）仍记人类
+        r0 = core.dispatch_human("人类派单署名校验", "@bob", project="p1")
+        last0 = [x for x in core.messages(project="p1") if x["thread"] == r0["thread"]][0]
+        self.assertEqual(last0["sender"], core.RESERVED_HUMAN)
+        # 收尾署名
+        core.resolve_thread(r["thread"], "p1", actor="@alice")
+        conn = core.connect()
+        try:
+            row = conn.execute("SELECT closed_by FROM task_closed WHERE thread=?", (r["thread"],)).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(row["closed_by"], "@alice")
+        # 重新唤起：消息与 wire 都署名调用者
+        core.reopen_thread(r["thread"], "p1", actor="@alice")
+        last2 = [x for x in core.messages(project="p1") if x["thread"] == r["thread"]][0]
+        self.assertEqual(last2["sender"], "@alice")
+        self.assertEqual(core.wire_list("p1")[-1]["sender"], "@alice")
+        # 缺省重新唤起仍记人类
+        core.resolve_thread(r["thread"], "p1", actor="@human")
+        core.reopen_thread(r["thread"], "p1")
+        last3 = [x for x in core.messages(project="p1") if x["thread"] == r["thread"]][0]
+        self.assertEqual(last3["sender"], core.RESERVED_HUMAN)
+
+    def test_cli_task_actor_explicit_only(self):
+        from colonnade import cli
+        import argparse
+        old = os.environ.pop("COLON_AGENT", None)
+        try:
+            self.assertEqual(cli._task_actor(argparse.Namespace(as_=None)), core.RESERVED_HUMAN)
+            self.assertEqual(cli._task_actor(argparse.Namespace(as_="@doubao")), "@doubao")
+            self.assertEqual(cli._task_actor(argparse.Namespace(as_="doubao")), "@doubao")
+            os.environ["COLON_AGENT"] = "@carol"
+            self.assertEqual(cli._task_actor(argparse.Namespace(as_=None)), "@carol")
+        finally:
+            os.environ.pop("COLON_AGENT", None)
+            if old is not None:
+                os.environ["COLON_AGENT"] = old
+
     def test_reopen_by_task_id_keeps_canonical_thread(self):
         r = core.dispatch_human("用任务号重新唤起", "@bob", project="p1")
         before = core.tasks("p1")["tasks"]
