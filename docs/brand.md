@@ -68,7 +68,7 @@
 |---|---|---|---|
 | 深底版（官网顶栏、深色回廊顶栏） | 官网顶栏主标 32×32 / 深色回廊顶栏反版 32×32 | 暖白 `#FFFFFF`，钉钉进步体 Regular，19px（回廊紧凑顶栏 18px），字距 `.02em` | DingTalk Sans Regular，11px（回廊顶栏 10px），字距 `.12em`，`#7F908D` |
 | 浅底版（404 页、浅色回廊顶栏） | 主标 32×32 | 深墨 `#101A18`，其余同上 | 同上，`#7D918D` |
-| 竖版组合（仅官网页脚银海星遥品牌带） | — | 钉钉进步体 Regular 24px，`#FFFFFF`，字距 `.02em` | DingTalk Sans Regular 13px，字距 `.06em`，`rgba(255,255,255,.72)`；写法固定为 **StellMera** |
+| 竖版组合（仅官网页脚银海星遥品牌带） | — | 不重排：直接用总规范 VI 官方竖版字标图（反白版 `stellmera-wordmark-reverse-light.png` 裁切，`site/assets/brand/stellmera-wordmark-reverse.png`），暖白 `#F5F0E8` 原色 | 字标已含英文 **StellMera**（S、M 大写），随图呈现；官网页脚宽 110px、404 页 100px，不再用钉钉字体重排中英文 |
 
 - 字与图标垂直居中对齐；图标底边与中文标基线不要求对齐，按行高居中即可。
 - 名称写法按总规范：中文「银海星遥」；英文固定 **StellMera**（首字母 S、M 大写，其余小写，不写 STELLMERA / Stellmera / stellmera）；产品名「回廊 Colonnade」；落款「北京银海星遥科技有限公司」。
@@ -115,14 +115,17 @@
 | 位置 | 文件 | 用哪版 |
 |---|---|---|
 | 官网顶部导航 | `site/index.html`（`.nav .brand`） | 主标（玉青方白标，深底白图）+ 19px 字标，图标 32px；深墨 `rgba(10,31,27,.93)` 导航底 |
-| 官网页脚 | `site/index.html`（`.brand-band .lockup`） | 反版（白方玉青标，白底深图）；银海星遥落款写 `StellMera` |
-| 404 页 | `site/404.html`（页头浅底主标；页脚反版 + `StellMera`） | 主标 + 19px 字标 |
+| 官网页脚 | `site/index.html`（`.brand-band .lockup`） | 反版（白方玉青标，白底深图）；银海星遥品牌带用总规范官方竖版字标图 `site/assets/brand/stellmera-wordmark-reverse.png`（110px 宽），不手排「银海星遥 / StellMera」 |
+| 404 页 | `site/404.html`（页头浅底主标；页脚反版 + 官方竖版字标图 100px 宽） | 主标 + 19px 字标 |
 | 浏览器图标 / 结构化数据 logo | `site/assets/favicon.svg`、`site/assets/logo-mark.svg`、`index.html` JSON-LD | 主标 |
 | 回廊 WebUI 顶栏 | `colonnade/webui.html`（`.brand` / `.brand-mark`） | 浅色主标、深色反版（随主题自动切换），图标 32px、字标 18px，英文标内嵌 `ColonnadeEn` |
 | 桌面快捷方式 / 应用图标 | `colonnade/icon.png`（1024，透明底圆角方，玉青底白标）→ `colon shortcut` 生成 `回廊.app/icon.icns` | 主标 |
 
 ## 10. 变更记录
 
+- v0.1.31（2026-12-25，官网字标复核）：
+  - 官网页脚 / 404 页的「银海星遥 StellMera」改为总规范 VI 官方竖版字标图（`stellmera-wordmark-reverse.png`，与《西窗 Docket》官网页脚同一做法），不再用钉钉字体重排中英文；
+  - 官网 / 404 页字体引用加版本号 `?v=2` 防旧子集缓存，确保「回廊 / COLONNADE」命中钉钉进步体 / DingTalk Sans。
 - v0.1.31（2026-12-25，对齐总规范 V1 复核）：
   - 颜色改为「A1 色板为底 + 深底表面 / 中性灰阶派生」，删去「不新增色」的旧说法；宣发层四色不进入回廊产品与官网；
   - 字体：字标仍为钉钉进步体（中文「回廊」）+ DingTalk Sans Regular（英文 `COLONNADE`，官网 `StellEn` / 回廊内嵌 `ColonnadeEn`，字距 `.12em`）；官网与回廊 WebUI 正文统一按 A1 Web 用系统无衬线字体栈，官网移除阿里巴巴普惠体内嵌，标签类由等宽改为 Label（12px / 600 / `.12em`），等宽只留命令、路径、代码；

@@ -10,8 +10,8 @@
 <link rel="canonical" href="__SITE__/">
 <link rel="icon" href="__SITE__/assets/favicon.svg" type="image/svg+xml">
 <style>
-@font-face{font-family:"StellCn";src:url("assets/fonts/dingtalk-jinbuti-brand.woff2") format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"StellEn";src:url("assets/fonts/dingtalk-sans-brand.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"StellCn";src:url("assets/fonts/dingtalk-jinbuti-brand.woff2?v=2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"StellEn";src:url("assets/fonts/dingtalk-sans-brand.woff2?v=2") format("woff2");font-weight:400;font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#F7F9FA;color:#101A18;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
 .wrap{width:100%;max-width:960px;margin:0 auto;padding:0 24px}
@@ -37,9 +37,8 @@ p{margin:0 0 30px;font-size:17px;color:#354641;max-width:32em}
 footer{background:#0A1F1B;color:#78848e;font-size:11.5px;padding:22px 0}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 20px}
 footer a{color:rgba(255,255,255,.82);text-decoration:none}
-.lockup{display:inline-flex;flex-direction:column;line-height:1;gap:3px;text-decoration:none}
-.lk-cn{font-family:"StellCn","PingFang SC",sans-serif;font-size:19px;color:#FFFFFF;letter-spacing:.02em}
-.lk-en{font-family:"StellEn","PingFang SC",sans-serif;font-size:10.5px;letter-spacing:.06em;color:rgba(255,255,255,.72)}
+.lockup{display:inline-flex;align-items:center;line-height:1;text-decoration:none}
+.lockup img{display:block;width:100px;height:auto}
 </style>
 </head>
 <body>
@@ -60,7 +59,7 @@ footer a{color:rgba(255,255,255,.82);text-decoration:none}
   </div>
 </div></main>
 <footer><div class="wrap">
-  <a class="lockup" href="https://stellmera.com" target="_blank" rel="noopener"><span class="lk-cn">银海星遥</span><span class="lk-en">StellMera</span></a>
+  <a class="lockup" href="https://stellmera.com" target="_blank" rel="noopener" aria-label="银海星遥 StellMera"><img src="assets/brand/stellmera-wordmark-reverse.png" alt="银海星遥 StellMera" width="100" height="46"></a>
   <span>© 2026 北京银海星遥科技有限公司 · MIT License · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026092811号-1</a></span>
 </div></footer>
 </body>

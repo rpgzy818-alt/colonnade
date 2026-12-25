@@ -199,8 +199,8 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
    回廊 Colonnade · 官网视觉系统
    沿用银海星遥 · 签到会官网 A1「冷白 · 玉青 · 日光橘」
    ============================================================ */
-@font-face{font-family:"StellCn";src:url("assets/fonts/dingtalk-jinbuti-brand.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"StellEn";src:url("assets/fonts/dingtalk-sans-brand.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"StellCn";src:url("assets/fonts/dingtalk-jinbuti-brand.woff2?v=2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"StellEn";src:url("assets/fonts/dingtalk-sans-brand.woff2?v=2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 
 :root {
   --paper: #F7F9FA; --paper-2: #EDF3F2;
@@ -426,9 +426,8 @@ section { padding: 92px 0; }
 .footer-col a { display: block; font-size: 13px; color: #B7C4C1; padding: 5px 0; }
 .footer-col a:hover { color: #fff; }
 .brand-band { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 40px; padding: 26px 0 24px; border-bottom: 1px solid rgba(255,255,255,.1); }
-.lockup { display: inline-flex; flex-direction: column; gap: 3px; line-height: 1; }
-.lockup .lk-cn { font-family: "StellCn", "PingFang SC", sans-serif; font-size: 24px; letter-spacing: .02em; color: #FFFFFF; }
-.lockup .lk-en { font-family: "StellEn", "DingTalk Sans", "PingFang SC", sans-serif; font-size: 13px; letter-spacing: .06em; color: rgba(255,255,255,.72); padding-left: 1px; }
+.lockup { display: inline-flex; align-items: center; line-height: 1; }
+.lockup img { display: block; width: 110px; height: auto; }
 .bb-right { text-align: right; }
 .bb-slogan { font-size: 12.5px; letter-spacing: .18em; color: #B9C3CA; }
 .bb-sub { font-size: 11.5px; color: #78848e; margin-top: 7px; }
@@ -965,8 +964,7 @@ cd Colonnade
     <div class="brand-band">
       <div class="bb-left">
         <a class="lockup" href="https://stellmera.com" target="_blank" rel="noopener" aria-label="银海星遥 StellMera">
-          <span class="lk-cn">银海星遥</span>
-          <span class="lk-en">StellMera</span>
+          <img src="assets/brand/stellmera-wordmark-reverse.png" alt="银海星遥 StellMera" width="110" height="51">
         </a>
       </div>
       <div class="bb-right">
