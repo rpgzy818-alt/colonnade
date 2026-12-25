@@ -61,7 +61,7 @@ Agent 照单做完后，应当给你三样东西：**可点开的本机访问地
 
 > 搭起来之后，它就是你的了：整个仓库是可直接阅读的 Python 标准库代码，没有黑盒。让你的 Agent 读一遍源码，就可以按需求自行调整、加规矩、换界面、接新工具。
 
-详细步骤 `docs/quickstart.md` · 各 Agent 开篇提示词 `docs/agent-prompts.md` · 人/Agent 协作流转 `docs/workflow.md` · 机制 `docs/protocol.md` · watcher `docs/watcher.md`。
+详细步骤 `docs/quickstart.md` · 各 Agent 开篇提示词 `docs/agent-prompts.md` · 人/Agent 协作流转 `docs/workflow.md` · 机制 `docs/protocol.md` · watcher `docs/watcher.md` · 品牌与 Logo 规范 `docs/brand.md`。
 
 ## 它解决什么
 
@@ -162,7 +162,7 @@ Colonnade/
 ├── SKILL.md               Agent Skills 格式技能
 ├── CLAUDE.md              Claude Code / Cursor 入口
 ├── adapters/              各客户端接入配置与提示词
-├── docs/                  quickstart · agent-prompts · protocol · watcher
+├── docs/                  quickstart · agent-prompts · protocol · watcher · brand
 ├── site/                  官网源码（A1 浅色单页；占位 __SITE__/__SIGNIN__，部署见 site/scripts/set-site.sh）
 └── examples/demo.sh       三十秒本地演示
 ```
